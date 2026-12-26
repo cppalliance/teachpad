@@ -43,6 +43,7 @@
     [data-state="working"],
     [data-state="streaming"],
     [data-state="transcribing"],
+    [data-state="transcribingToSend"],
     [data-state="requesting"]
   ) {
     --lamp: var(--busy);
@@ -51,7 +52,8 @@
   .tutor-status:is(
       [data-state="streaming"],
       [data-state="working"],
-      [data-state="transcribing"]
+      [data-state="transcribing"],
+      [data-state="transcribingToSend"]
     )
     .activity-led {
     animation: receiving 0.7s ease-in-out infinite alternate;

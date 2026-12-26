@@ -156,8 +156,4 @@
   .composer.recording .mic:hover {
     background: var(--rec-hover);
   }
-
-  .composer.recording .send {
-    display: none;
-  }
 }

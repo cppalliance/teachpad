@@ -7,6 +7,7 @@ export type Dictation =
   | "recording"
   | "requesting"
   | "transcribing"
+  | "transcribingToSend"
   | "micError"
   | "noSpeech"
   | "speechError";

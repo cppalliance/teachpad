@@ -25,7 +25,7 @@ export class Composer {
   readonly #status: ChatStatus;
   #isDisabled = false;
   #take: AbortController | null = null;
-  #stop: (() => void) | null = null;
+  #stop: ((action: "review" | "send") => void) | null = null;
   #recording: ReturnType<typeof setInterval> | null = null;
 
   constructor(status: ChatStatus, onSend: (text: string) => void) {
@@ -53,8 +53,6 @@ export class Composer {
     this.mic.append(icon("mic"));
     this.#send = el("button", "send");
     this.#send.type = "submit";
-    this.#send.setAttribute("aria-label", wording.chat.send);
-    this.#send.title = wording.chat.send;
     this.#send.append(icon("send"));
     this.form.append(label, this.#field, recording, this.mic, this.#send);
     this.#draw();
@@ -68,10 +66,17 @@ export class Composer {
 
   /** The student pressed Send, or Enter in the edit box. */
   submit(): void {
-    const text = this.#field.value.trim();
-    if (text === "" || this.#isDisabled || this.#take) {
+    if (this.#isDisabled) return;
+    if (this.#take) {
+      this.#stop?.("send");
       return;
     }
+    this.#sendDraft();
+  }
+
+  #sendDraft(): void {
+    const text = this.#field.value.trim();
+    if (text === "") return;
     this.#field.value = "";
     this.#draw();
     this.#onSend(text);
@@ -81,7 +86,7 @@ export class Composer {
   toggleRecording(): void {
     if (this.#isDisabled) return;
     if (this.#stop) {
-      this.#stop();
+      this.#stop("review");
     } else if (this.#take) {
       this.#cancel();
     } else {
@@ -94,14 +99,21 @@ export class Composer {
     this.#status.dictation("requesting");
     this.#draw();
     let captured = false;
+    let sendWhenReady = false;
     try {
       const recording = await capture(signal, (stop) => {
-        this.#stop = stop;
+        this.#stop = (action) => {
+          sendWhenReady = action === "send";
+          stop();
+          // Lock the choice while MediaRecorder delivers its final chunk.
+          this.#stopRecording();
+          this.#draw();
+        };
         let seconds = 0;
         this.#recording = setInterval(() => {
           seconds += 1;
           this.#recordTime.textContent = clockText(seconds);
-          if (seconds >= LIMIT_SECONDS) stop();
+          if (seconds >= LIMIT_SECONDS) this.#stop?.("review");
         }, SECOND_MS);
         this.#status.dictation("recording");
         this.#draw();
@@ -109,19 +121,24 @@ export class Composer {
       if (signal.aborted) return;
       captured = true;
       this.#stopRecording();
-      this.#status.dictation("transcribing");
+      this.#status.dictation(
+        sendWhenReady ? "transcribingToSend" : "transcribing",
+      );
       this.#draw();
       const text = await transcribe(recording, signal);
       if (signal.aborted) return;
-      if (text) {
-        this.#field.value = [this.#field.value.trimEnd(), text]
-          .filter(Boolean)
-          .join(" ");
+      if (!text) {
+        this.#status.dictation("noSpeech");
+        return;
       }
-      this.#status.dictation(text ? null : "noSpeech");
+      this.#field.value = [this.#field.value.trimEnd(), text]
+        .filter(Boolean)
+        .join(" ");
+      this.#status.dictation(null);
     } catch {
       if (!signal.aborted)
         this.#status.dictation(captured ? "speechError" : "micError");
+      return;
     } finally {
       if (!signal.aborted) {
         this.#take = null;
@@ -130,6 +147,7 @@ export class Composer {
         this.#field.focus();
       }
     }
+    if (sendWhenReady) this.#sendDraft();
   }
 
   #cancel(): void {
@@ -165,8 +183,10 @@ export class Composer {
     this.mic.disabled = this.#isDisabled;
     this.#send.disabled =
       this.#isDisabled ||
-      this.#take !== null ||
-      this.#field.value.trim() === "";
+      (this.#take ? !isRecording : this.#field.value.trim() === "");
+    const send = isRecording ? wording.chat.sendRecording : wording.chat.send;
+    this.#send.setAttribute("aria-label", send);
+    this.#send.title = send;
 
     const name = isRecording
       ? wording.chat.stopRecording

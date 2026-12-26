@@ -27,8 +27,10 @@ Everyone connected to one address shares the lesson, answers and chat. Refreshin
 ## Dictate a question
 
 1. Press the microphone beside the message field. Allow microphone access if prompted. Wait for the red light and **Recording** before speaking.
-2. Press Stop. Recording also stops after two minutes. TeachPad releases the microphone and sends the audio to Runvil Speech on this computer. The first use may download the English models to `~/.runvil/speech`.
-3. Review the words appended to your draft. Edit them or press **Send** when you are ready. Dictation alone never sends the recording or text to Gemini.
+2. Press **Send** while recording to stop and send in one step. TeachPad waits for the last audio samples, transcribes the complete recording with Runvil Speech's accurate model, and sends the text along with any existing draft.
+3. To review first, press **Stop** instead. The transcript appears in your draft. Edit it and press **Send** when ready. The two-minute recording limit also stops for review.
+
+Audio stays on this computer. First use may download the English models to `~/.runvil/speech`. If TeachPad detects no speech or transcription fails, it keeps your draft and sends nothing.
 
 Press the stop icon while waiting for permission or transcription to cancel. If the connection drops during recording, recording stops and the previous draft remains. If access is denied, allow the microphone for TeachPad or the local browser page and try again.
 

@@ -165,7 +165,7 @@ body{background:var(--desk);color:var(--text);font-family:var(--sans);padding:32
       <input class="field-area" id="draft-recording" type="text" placeholder="Message the tutor">
       <div class="rec-area"><span class="rec-dot"></span><span class="rec-time">0:07</span><span class="rec-bars" aria-hidden="true"></span></div>
       <button class="mic" type="button" aria-label="Stop recording" title="Stop recording"><svg aria-hidden="true"><use href="#i-stop"/></svg></button>
-      <button class="send" type="submit" aria-label="Send" title="Send" disabled><svg aria-hidden="true"><use href="#i-send"/></svg></button></form></div></div>
+      <button class="send" type="submit" aria-label="Stop recording and send" title="Stop recording and send"><svg aria-hidden="true"><use href="#i-send"/></svg></button></form></div></div>
   <div class="spec"><div class="label">.composer.disabled (tutor is replying)</div>
     <div class="stage tight"><form class="composer disabled" autocomplete="off">
       <label class="visually-hidden" for="draft-disabled">Message the tutor</label>
@@ -265,6 +265,9 @@ mic.addEventListener("click", () => {
   const on = !form.classList.contains("recording");
   const name = on ? "Stop recording" : "Record";
   form.classList.toggle("recording", on);
+  send.disabled = false;
+  send.title = on ? "Stop recording and send" : "Send";
+  send.setAttribute("aria-label", send.title);
   mic.setAttribute("aria-label", name);
   mic.title = name;
   mic.querySelector("use").setAttribute("href", on ? "#i-stop" : "#i-mic");
@@ -277,8 +280,7 @@ mic.addEventListener("click", () => {
     }, 1000);
   } else {
     clearInterval(timer);
-    draft.value = "Why do I close the queue first?";
-    send.disabled = false;
+    draft.value = [draft.value.trimEnd(), "Why do I close the queue first?"].filter(Boolean).join(" ");
     draft.focus();
   }
 });
@@ -288,8 +290,10 @@ mic.addEventListener("click", () => {
 // icon row moves to the newest tutor message.
 document.addEventListener("submit", (event) => {
   event.preventDefault();
+  if (event.target !== form) return;
+  if (form.classList.contains("recording")) mic.click();
   const text = draft.value.trim();
-  if (event.target !== form || text === "") {
+  if (text === "") {
     return;
   }
   const row = messages.querySelector(".actions");

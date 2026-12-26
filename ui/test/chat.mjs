@@ -295,6 +295,65 @@ describe("the chat panel", () => {
       assert.equal(panel.querySelector(".send").disabled, false);
     });
 
+    it("sends once after the recorder's last chunk and final transcript arrive", async () => {
+      const panel = await draw(chatFrame());
+      const transcript = Promise.withResolvers();
+      const mic = microphone(app.window, transcript.promise);
+      const send = panel.querySelector(".send");
+      const field = panel.querySelector("#draft");
+      type(field, "Explain");
+      panel.querySelector(".mic").click();
+      await settle();
+      send.click();
+      assert.equal(send.disabled, true);
+      panel.querySelector(".composer").requestSubmit();
+      await settle();
+      assert.equal(mic.stopped, 1);
+      assert.equal(mic.decoded, "first last");
+      assert.equal(mic.url, "/speech");
+      assert.deepEqual(app.sent(), []);
+      assert.equal(field.value, "Explain");
+      transcript.resolve("the last example");
+      await settle();
+      assert.deepEqual(app.sent(), [
+        { type: "say", text: "Explain the last example" },
+      ]);
+      assert.equal(field.value, "");
+    });
+
+    it("can send a recording from an empty draft", async () => {
+      const panel = await draw(chatFrame());
+      microphone(app.window, "Why?");
+      panel.querySelector(".mic").click();
+      await settle();
+      panel.querySelector(".send").click();
+      await settle();
+      assert.deepEqual(app.sent(), [{ type: "say", text: "Why?" }]);
+    });
+
+    for (const outcome of ["silence", "failure", "cancel", "disconnect"]) {
+      it(`keeps the draft and sends nothing on ${outcome} after Send`, async () => {
+        const panel = await draw(chatFrame());
+        const transcript = Promise.withResolvers();
+        const mic = microphone(app.window, transcript.promise);
+        const field = panel.querySelector("#draft");
+        type(field, "Keep this");
+        panel.querySelector(".mic").click();
+        await settle();
+        panel.querySelector(".send").click();
+        await settle();
+        assert.equal(mic.url, "/speech");
+        if (outcome === "cancel") panel.querySelector(".mic").click();
+        if (outcome === "disconnect") app.socket.drop();
+        if (outcome === "failure")
+          transcript.reject(new Error("Decode failed"));
+        else transcript.resolve(outcome === "silence" ? " " : "late result");
+        await settle();
+        assert.equal(field.value, "Keep this");
+        assert.deepEqual(app.sent(), []);
+      });
+    }
+
     it("recovers from a denied microphone and cancels recording on disconnect", async () => {
       const panel = await draw(chatFrame());
       const field = panel.querySelector("#draft");
@@ -460,7 +519,10 @@ function settle() {
   return new Promise((resolve) => setImmediate(resolve));
 }
 
-/** Stand in for the browser's device, codec and loopback transport. */
+/** Stand in for the browser's device, codec and loopback transport.
+ * @param {Window} window
+ * @param {string | Promise<string>} text
+ */
 function microphone(window, text = "") {
   const mic = { stopped: 0 };
   window.navigator.mediaDevices = {
@@ -474,15 +536,19 @@ function microphone(window, text = "") {
     }
     start() {
       this.state = "recording";
+      this.ondataavailable({ data: new Blob(["first "]) });
     }
     stop() {
       this.state = "inactive";
-      this.ondataavailable({ data: new Blob(["audio"]) });
-      this.onstop();
+      queueMicrotask(() => {
+        this.ondataavailable({ data: new Blob(["last"]) });
+        this.onstop();
+      });
     }
   };
   window.OfflineAudioContext = class {
-    async decodeAudioData() {
+    async decodeAudioData(bytes) {
+      mic.decoded = new TextDecoder().decode(bytes);
       return {
         length: 1,
         numberOfChannels: 2,
@@ -492,7 +558,7 @@ function microphone(window, text = "") {
   };
   window.fetch = async (url, request) => {
     Object.assign(mic, { url, request });
-    return { ok: true, json: async () => ({ text }) };
+    return { ok: true, json: async () => ({ text: await text }) };
   };
   return mic;
 }

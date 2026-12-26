@@ -82,6 +82,7 @@ export const wording = {
       recording: "Recording",
       requesting: "Waiting for microphone…",
       transcribing: "Transcribing locally…",
+      transcribingToSend: "Transcribing before sending…",
       micError: "Check microphone access and try again",
       noSpeech: "No speech detected · Try again",
       speechError: "Dictation failed · Try again",
@@ -102,6 +103,7 @@ export const wording = {
     record: "Record",
     cancelDictation: "Cancel dictation",
     stopRecording: "Stop recording",
+    sendRecording: "Stop recording and send",
     send: "Send",
     today: "Today",
     place: (
