@@ -26,7 +26,7 @@ Everyone connected to one address shares the lesson, answers and chat. Refreshin
 
 ## Dictate a question
 
-1. Press the microphone beside the message field. Allow microphone access if prompted. Wait for the red light and **Recording** before speaking.
+1. Press the microphone beside the message field. Allow microphone access if prompted. Wait for the red light and **Recording…** before speaking. The label stays visible while TeachPad finishes processing the audio. Only the red light means the microphone is live.
 2. Press **Send** while recording to stop and send in one step. TeachPad waits for the last audio samples, transcribes the complete recording with Runvil Speech's accurate model, and sends the text along with any existing draft.
 3. To review first, press **Stop** instead. The transcript appears in your draft. Edit it and press **Send** when ready. The two-minute recording limit also stops for review.
 

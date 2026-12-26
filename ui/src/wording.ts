@@ -11,6 +11,8 @@ function listOf(names: readonly string[]): string {
     : `${names.slice(0, -1).join(", ")} and ${last}`;
 }
 
+const recordingLabel = "Recording…";
+
 export const wording = {
   page: {
     /** The title of a page that names no chapter. */
@@ -79,10 +81,9 @@ export const wording = {
       working: "Gemini 4 Hydrogen · Thinking…",
       streaming: "Gemini 4 Hydrogen · Receiving…",
       unavailable: "Tutor unavailable · Try again",
-      recording: "Recording",
+      recording: recordingLabel,
       requesting: "Waiting for microphone…",
-      transcribing: "Transcribing locally…",
-      transcribingToSend: "Transcribing before sending…",
+      transcribing: recordingLabel,
       micError: "Check microphone access and try again",
       noSpeech: "No speech detected · Try again",
       speechError: "Dictation failed · Try again",

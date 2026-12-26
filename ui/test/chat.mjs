@@ -304,12 +304,16 @@ describe("the chat panel", () => {
       type(field, "Explain");
       panel.querySelector(".mic").click();
       await settle();
+      const status = app.document.querySelector(".tutor-status");
+      assert.equal(status.textContent, "Recording…");
       send.click();
       assert.equal(send.disabled, true);
       panel.querySelector(".composer").requestSubmit();
       await settle();
       assert.equal(mic.stopped, 1);
       assert.equal(mic.decoded, "first last");
+      assert.equal(status.dataset.state, "transcribing");
+      assert.equal(status.textContent, "Recording…");
       assert.equal(mic.url, "/speech");
       assert.deepEqual(app.sent(), []);
       assert.equal(field.value, "Explain");

@@ -121,9 +121,7 @@ export class Composer {
       if (signal.aborted) return;
       captured = true;
       this.#stopRecording();
-      this.#status.dictation(
-        sendWhenReady ? "transcribingToSend" : "transcribing",
-      );
+      this.#status.dictation("transcribing");
       this.#draw();
       const text = await transcribe(recording, signal);
       if (signal.aborted) return;
