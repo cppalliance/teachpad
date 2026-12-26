@@ -4,13 +4,19 @@
 
 # TeachPad
 
-TeachPad is a learning companion: a textbook page on the left and a tutor chat on the right. A model fills the page through a small set of page commands and talks with the student in the chat. The app is a Tauri 2 desktop window on an in-process Axum server, which delivers a TypeScript UI over loopback.
+TeachPad shows a scripted lesson on the left and a live Gemini tutor on the right. The app is a Tauri 2 desktop window on an in-process Axum server, which delivers a TypeScript UI over loopback.
 
 ![Design concept: a pop quiz on the textbook page, and the tutor confirming the answer in the chat](images/ui7-18-concepts-bottom-quiz-v2.jpg)
 
 ![Design concept: a code sample and a progress box on the page, with the tutor chat beside it](images/ui7-19-errors-top-progress-v2.jpg)
 
 Concept renders from the design phase. The app follows the reference files in `design/`.
+
+## Documentation
+
+- [Use TeachPad](docs/using-teachpad.md) in a desktop window or a browser.
+- [Build a lesson plan](docs/lesson-plans.md) and try it with the sample script.
+- [SPA server routes](docs/routes.json) lists HTTP and WebSocket operations, payloads and retry rules in JSON for LLMs and other clients.
 
 ## Install
 
@@ -60,6 +66,16 @@ curl -X POST http://127.0.0.1:<port>/commands -H "content-type: application/json
 ```
 
 The command and socket routes accept browser requests from the page's own loopback origin, including its port. Native clients can omit `Origin`. A command that returns HTTP 408 timed out before it ran and can be retried. If the connection drops without a reply, check the current page before repeating the command. A disconnected UI retries automatically for up to a minute of accumulated waits, then offers **Reconnect to TeachPad**.
+
+## Ask the tutor
+
+Open the straw poll lesson and ask “Why are there five columns?” Follow up with “Which two show support?” or use Regenerate for another explanation. You can ask questions while the lesson waits for Continue and after the last page.
+
+TeachPad uses **Gemini 4 Hydrogen with low thinking**. It reads your configured Runvil Gemini credentials or `GEMINI_API_KEY` on the first live request. The lesson and multiple-choice feedback work offline. Live questions, regeneration and free-text grading send the latest page, chat history and the request to Gemini. Gemini can ask for earlier pages from this session.
+
+If a reply fails, you can send the question again. If grading fails, follow the retry instruction in chat (for example, `retry b1`). The original submission stays in memory and a retry costs no extra quiz attempt. Each retry can make another provider request.
+
+To exercise the WebSocket and tutor together, run `cargo test --locked -p teachpad-server live_hydrogen_chat -- --ignored`. This uses your Gemini account for a synthetic lesson. The normal test suite uses a local provider fixture.
 
 ## Check it
 
@@ -155,7 +171,7 @@ A sample script is a JSON list of steps: page commands, chat lines, scripted stu
 - `design/` - the two design reference files, `chat-panel.html` and `page-contact-sheet.html`. The app must match them. `adaptive-learning-research.md` is the research report on how to build the lesson-plan builder and the tutor, and `research/` holds the nine files of research notes behind it.
 - `images/` - the concept renders shown at the top of this file and in `vision.md`.
 - `crates/teachpad-session/` - the lesson model, the chat transcript and the session handle that a host drives.
-- `crates/teachpad-demo/` - a sample script player and a stand-in tutor.
+- `crates/teachpad-demo/` - the sample script player and Gemini tutor.
 - `crates/teachpad-server/` - the loopback server that delivers the UI and its socket.
 - `crates/teachpad-desktop/` - the Tauri app. Its binary is named `teachpad`.
 - `crates/teachpad-installer/` - the build tool behind `cargo installer`. It makes the installers for Windows, macOS and Linux.

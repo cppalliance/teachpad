@@ -1,0 +1,214 @@
+{
+  "title": "TeachPad SPA server",
+  "baseUrl": "http://127.0.0.1:{port}",
+  "discovery": "Use the address printed by the target desktop or browser process. Each process owns one in-memory session shared by all clients.",
+  "guard": {
+    "paths": ["/commands", "/ws"],
+    "origin": "Use the exact HTTP loopback origin including port. Native clients can omit Origin. Cross-site requests are refused.",
+    "credentials": "No API key is required by these routes. Keep provider credentials in the host."
+  },
+  "routes": [
+    {
+      "method": "GET",
+      "path": "/",
+      "purpose": "Open the single-page application.",
+      "success": { "status": 200, "contentType": "text/html; charset=utf-8" }
+    },
+    {
+      "method": "GET",
+      "path": "/app.js",
+      "purpose": "Load the browser application bundle.",
+      "success": { "status": 200, "contentType": "text/javascript; charset=utf-8" }
+    },
+    {
+      "method": "GET",
+      "path": "/app.css",
+      "purpose": "Load the stylesheet.",
+      "success": { "status": 200, "contentType": "text/css; charset=utf-8" }
+    },
+    {
+      "method": "POST",
+      "path": "/commands",
+      "purpose": "Apply one page command to the shared session. See commands[].example for request bodies.",
+      "contentType": "application/json",
+      "request": {
+        "type": "object",
+        "required": ["tool"],
+        "properties": {
+          "tool": { "type": "string", "description": "Use a tool name from commands[].example.tool." },
+          "args": { "type": "object", "default": {} }
+        },
+        "additionalProperties": false
+      },
+      "example": { "tool": "new_page" },
+      "success": { "status": 200, "bodyExample": { "receipt": "Started page 1." } },
+      "rules": [
+        "Start with new_page if the session has no pages. Most commands add content to the newest page.",
+        "Send one object per request and wait for its receipt. Use only the documented argument fields.",
+        "Use actual block IDs from receipts or page frames. Script aliases, chat steps, waits and lesson uploads are unavailable over HTTP."
+      ],
+      "deadlineSeconds": 30,
+      "retry": "Commands can duplicate changes. An HTTP 408 with code timeout means nothing applied. On a lost response or client timeout, inspect the current state through /ws before retrying."
+    },
+    {
+      "method": "GET",
+      "path": "/ws",
+      "upgrade": "websocket",
+      "url": "ws://127.0.0.1:{port}/ws",
+      "purpose": "Read lesson and chat snapshots. Send student actions, including tutor questions.",
+      "success": { "status": 101 },
+      "encoding": "One JSON object per WebSocket text message.",
+      "maxClientMessageBytes": 65536,
+      "maxClientFrameBytes": 65536,
+      "clientToServer": [
+        { "type": "say", "text": "Why five columns?" },
+        { "type": "answer", "quiz": "b1", "picks": [1] },
+        { "type": "answer", "quiz": "b2", "picks": [0, 2] },
+        { "type": "answer", "quiz": "b3", "text": "It casts to an rvalue." },
+        { "type": "continue", "page": 1 },
+        { "type": "regenerate" }
+      ],
+      "rules": [
+        "Use quiz IDs from page.blocks[].id. Send either zero-based picks or text according to the quiz type.",
+        "Continue takes the newest one-based page number and requires an unpressed button on that page.",
+        "Live say, regenerate and free-text answers may invoke Gemini. Wait for chat.state awaiting_input before sending another question.",
+        "Malformed JSON and refused actions are logged and skipped. There is no per-action acknowledgement or error frame."
+      ],
+      "serverToClient": [
+        { "type": "page", "page_count": 1, "page": { "number": 1, "section_title": "Sharing", "chapter_opener": true, "blocks": [], "footnotes": [], "continue_pressed": false } },
+        { "type": "chat", "state": "awaiting_input", "entries": [{ "kind": "assistant", "text": "Try the question.", "at": 1795300000000 }], "suggestions": [] }
+      ],
+      "snapshot": "On connect, receive all existing pages in order, then the chat. Later frames replace one page by page.number or the whole chat. Intermediate states can be skipped.",
+      "chat": { "states": ["working", "awaiting_input"], "entryKinds": ["user", "assistant", "notice"], "at": "Unix milliseconds" },
+      "reconnect": "Reconnect to the same URL for a fresh snapshot. Never replay student actions automatically."
+    }
+  ],
+  "httpErrors": {
+    "bodyExample": { "error": { "code": "refused", "message": "No page yet. Call new_page first." } },
+    "cases": [
+      { "status": 400, "code": "not_a_call", "action": "Fix the JSON body or command envelope." },
+      { "status": 403, "code": "cross_site", "action": "Use the original loopback host and matching browser origin." },
+      { "status": 404, "code": "unknown_tool", "action": "Use a listed page command." },
+      { "status": 404, "code": "file_missing", "action": "Check the UI bundle or --ui directory." },
+      { "status": 408, "code": "timeout", "action": "Retry the unapplied command." },
+      { "status": 409, "code": "refused", "action": "Inspect the session and fix the precondition named in the message." },
+      { "status": 415, "code": "not_json", "action": "Set Content-Type to application/json." },
+      { "status": 422, "code": "invalid_arguments", "action": "Fix the arguments named in the message." },
+      { "status": 500, "code": "internal", "action": "Check the server logs." }
+    ],
+    "scope": "These are TeachPad refusals. Unmatched paths, unsupported methods and invalid upgrade requests may return plain HTTP errors."
+  },
+  "commands": [
+    {
+      "description": "Start a page. All arguments are optional. Chapter fields carry forward.",
+      "requiredArgs": [],
+      "example": {"tool":"new_page","args":{"chapter_number":1,"chapter_title":"Sharing","section_number":"1.1","section_title":"Equal groups"}}
+    },
+    {
+      "description": "Append Markdown text.",
+      "requiredArgs": ["markdown"],
+      "example": {"tool":"exposition","args":{"markdown":"Divide **12 oranges** among four friends.[^1]"}}
+    },
+    {
+      "description": "Append a note. Numbering starts at 1 on each page.",
+      "requiredArgs": ["markdown"],
+      "example": {"tool":"footnote","args":{"markdown":"Each friend gets an equal share."}}
+    },
+    {
+      "description": "Use 1 to 12 bars with a label and nonnegative value. Optional tone is accent, neutral or negative.",
+      "requiredArgs": ["caption","bars"],
+      "example": {"tool":"bar_chart","args":{"caption":"Oranges per round","bars":[{"label":"Round 1","value":4},{"label":"Round 2","value":4,"tone":"neutral"}]}}
+    },
+    {
+      "description": "Use 1 to 6 rows of 1 to 8 unique labels. Edges lead to labels in lower rows.",
+      "requiredArgs": ["caption","rows","edges"],
+      "example": {"tool":"tree_diagram","args":{"caption":"Split into equal groups","rows":[["12"],["6 left","6 right"]],"edges":[{"from":"12","to":"6 left"},{"from":"12","to":"6 right"}]}}
+    },
+    {
+      "description": "Use 2 to 8 stops with a label and optional note.",
+      "requiredArgs": ["stops"],
+      "example": {"tool":"timeline","args":{"stops":[{"label":"Share","note":"One per friend"},{"label":"Count"},{"label":"Check"}]}}
+    },
+    {
+      "description": "Show a practical tip. Title is optional.",
+      "requiredArgs": ["markdown"],
+      "example": {"tool":"tip","args":{"title":"Counting","markdown":"Count one round at a time."}}
+    },
+    {
+      "description": "Emphasize one concept.",
+      "requiredArgs": ["markdown"],
+      "example": {"tool":"key_idea","args":{"markdown":"Every friend receives the same number."}}
+    },
+    {
+      "description": "Highlight a fact.",
+      "requiredArgs": ["markdown"],
+      "example": {"tool":"remember","args":{"markdown":"Each round uses four oranges."}}
+    },
+    {
+      "description": "Show a personal note.",
+      "requiredArgs": ["markdown"],
+      "example": {"tool":"tailored_for_you","args":{"markdown":"Use the groups you drew earlier."}}
+    },
+    {
+      "description": "Give a hint.",
+      "requiredArgs": ["markdown"],
+      "example": {"tool":"hint","args":{"markdown":"How many groups of four fit into twelve?"}}
+    },
+    {
+      "description": "Describe a goal. This does not lock a page.",
+      "requiredArgs": ["number","markdown"],
+      "example": {"tool":"milestone","args":{"number":1,"markdown":"Explain equal sharing."}}
+    },
+    {
+      "description": "Use 2 to 6 options with text, correct and optional feedback. Exactly one correct by default. Set multiple to true for select-all with one or more correct.",
+      "requiredArgs": ["question","options"],
+      "example": {"tool":"pop_quiz","args":{"question":"How many oranges per friend?","options":[{"text":"4","correct":false,"feedback":"Count rounds instead of friends."},{"text":"3","correct":true}],"multiple":false}}
+    },
+    {
+      "description": "Ask for one line of text.",
+      "requiredArgs": ["question"],
+      "example": {"tool":"short_answer","args":{"question":"What is 12 divided by 4?"}}
+    },
+    {
+      "description": "Ask for a written response with a target word count.",
+      "requiredArgs": ["question","words"],
+      "example": {"tool":"short_essay","args":{"question":"How can multiplication check your answer?","words":50}}
+    },
+    {
+      "description": "Submit edited code as text for feedback. Language is optional. No code is executed.",
+      "requiredArgs": ["task","code"],
+      "example": {"tool":"try_it","args":{"task":"Change the number of friends to four.","code":"12 / 2","language":"python"}}
+    },
+    {
+      "description": "Mark a submitted free-text quiz by its actual block ID. Verdict is correct or incorrect. The live tutor normally handles this. Avoid grading twice.",
+      "requiredArgs": ["quiz","verdict","feedback"],
+      "example": {"tool":"quiz_result","args":{"quiz":"b3","verdict":"correct","feedback":"Four groups of three make twelve."}}
+    },
+    {
+      "description": "Display a progress bar with 0 <= done <= total and total >= 1.",
+      "requiredArgs": ["done","total","label"],
+      "example": {"tool":"progress","args":{"done":1,"total":2,"label":"One of two parts complete"}}
+    },
+    {
+      "description": "Mark a section complete visually.",
+      "requiredArgs": ["markdown"],
+      "example": {"tool":"section_complete","args":{"markdown":"You finished equal sharing."}}
+    },
+    {
+      "description": "Show a short success message.",
+      "requiredArgs": ["text"],
+      "example": {"tool":"success","args":{"text":"All twelve oranges accounted for."}}
+    },
+    {
+      "description": "Set or replace the newest page's button label. Only the lesson host can respond to the press by advancing.",
+      "requiredArgs": ["label"],
+      "example": {"tool":"continue_button","args":{"label":"Check the reasoning"}}
+    }
+  ],
+  "repositoryReferences": {
+    "wireSchemas": "ui/src/wire.generated.ts",
+    "snapshotExamples": "samples/contact-sheet.frames.json",
+    "studentExamples": "crates/teachpad-session/fixtures/student-frames.json",
+    "commandDefinitions": "crates/teachpad-session/src/lesson/command.rs"
+  }
+}
