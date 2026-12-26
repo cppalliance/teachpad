@@ -179,6 +179,31 @@ describe("the chat panel", () => {
     assert.equal(panel.querySelector(".field-area").disabled, false);
   });
 
+  it("tracks the tutor stream, failure and reconnect in the app footer", async () => {
+    await draw();
+    const status = app.document.querySelector(".app > .tutor-status");
+    assert.equal(status.dataset.state, "connecting");
+    for (const state of [
+      "working",
+      "streaming",
+      "unavailable",
+      "awaiting_input",
+    ]) {
+      app.deliver(chatFrame({ state }));
+      assert.equal(status.dataset.state, state);
+      assert.equal(
+        app.document.querySelector("#draft").disabled,
+        ["working", "streaming"].includes(state),
+      );
+    }
+    assert.match(status.textContent, /Hydrogen · Ready/);
+    app.socket.drop();
+    assert.equal(status.dataset.state, "offline");
+    mock.timers.tick(500);
+    app.deliver(chatFrame());
+    assert.equal(status.dataset.state, "awaiting_input");
+  });
+
   it("draws only the new entries of a longer chat", async () => {
     const first = tutor("One.");
     const panel = await draw(chatFrame({ entries: [first] }));
@@ -226,6 +251,10 @@ describe("the chat panel", () => {
       type(field, "");
       composer.querySelector(".mic").click();
       mock.timers.tick(7000);
+      assert.equal(
+        app.document.querySelector(".tutor-status").dataset.state,
+        "recording",
+      );
       assert.equal(skeleton(composer), look(".composer.recording"));
       assert.equal(
         composer.querySelector(".mic use").getAttribute("href"),

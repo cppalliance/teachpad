@@ -71,7 +71,7 @@
       "rules": [
         "Use quiz IDs from page.blocks[].id. Send either zero-based picks or text according to the quiz type.",
         "Continue takes the newest one-based page number and requires an unpressed button on that page.",
-        "Live say, regenerate and free-text answers may invoke Gemini. Wait for chat.state awaiting_input before sending another question.",
+        "Live say, regenerate and free-text answers may invoke Gemini. Wait while chat.state is working or streaming. On unavailable the student can retry.",
         "Malformed JSON and refused actions are logged and skipped. There is no per-action acknowledgement or error frame."
       ],
       "serverToClient": [
@@ -79,7 +79,7 @@
         { "type": "chat", "state": "awaiting_input", "entries": [{ "kind": "assistant", "text": "Try the question.", "at": 1795300000000 }], "suggestions": [] }
       ],
       "snapshot": "On connect, receive all existing pages in order, then the chat. Later frames replace one page by page.number or the whole chat. Intermediate states can be skipped.",
-      "chat": { "states": ["working", "awaiting_input"], "entryKinds": ["user", "assistant", "notice"], "at": "Unix milliseconds" },
+      "chat": { "states": ["working", "streaming", "unavailable", "awaiting_input"], "entryKinds": ["user", "assistant", "notice"], "at": "Unix milliseconds" },
       "reconnect": "Reconnect to the same URL for a fresh snapshot. Never replay student actions automatically."
     }
   ],

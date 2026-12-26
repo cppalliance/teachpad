@@ -24,6 +24,10 @@ use serde::Serialize;
 pub enum ChatState {
     /// The tutor is writing a reply.
     Working,
+    /// The provider has started sending the answer.
+    Streaming,
+    /// The last request failed. The student can retry.
+    Unavailable,
     /// The chat waits for the student. A new session starts here.
     #[default]
     AwaitingInput,

@@ -1,11 +1,13 @@
 //! A bounded Gemini exchange. Only a complete reply may change the session.
 
+use std::sync::Arc;
+
 use runvil_client::Model;
 use runvil_types::{
     InferenceOptions, InferenceStopReason, Message, ToolCall, ToolOffer, ToolReply,
 };
 use serde_json::{Value, json};
-use teachpad_session::{BlockId, Frame, Session, StudentEvent, Version};
+use teachpad_session::{BlockId, ChatState, Frame, Session, StudentEvent, Version};
 
 use crate::wording::{self, FAILED};
 
@@ -35,8 +37,15 @@ pub(super) async fn run(
     ];
     let tools = tools(quiz.is_some());
     for _ in 0..MAX_ROUNDS {
+        session.set_state(ChatState::Working);
+        let progress = session.clone();
         let reply = model
             .infer(&messages)
+            .on_event(Arc::new(move |event| {
+                if event.into_delta().is_some() {
+                    progress.set_state(ChatState::Streaming);
+                }
+            }))
             .options(InferenceOptions::default().with_effort("low"))
             .tools(&tools)
             .await

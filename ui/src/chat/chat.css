@@ -1,6 +1,72 @@
 @layer reset, base, components, utilities;
 
 @layer components {
+  .tutor-status {
+    --lamp: var(--muted);
+
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: var(--surface);
+    border-block-start: 1px solid var(--line);
+    border-inline-start: 1px solid var(--composer-bd);
+    padding: 8px 18px;
+    color: var(--text);
+    font: 0.8rem/1.35 var(--sans);
+  }
+
+  .activity-led {
+    flex: none;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    color: var(--lamp);
+    background: radial-gradient(
+      circle at 36% 30%,
+      var(--text),
+      currentcolor 45%
+    );
+    box-shadow:
+      0 0 5px currentcolor,
+      0 0 11px color-mix(in srgb, currentcolor 60%, transparent);
+  }
+
+  .tutor-status[data-state="awaiting_input"] {
+    --lamp: var(--ok);
+  }
+
+  .tutor-status[data-state="recording"] {
+    --lamp: var(--rec);
+  }
+
+  .tutor-status:is(
+    [data-state="working"],
+    [data-state="streaming"],
+    [data-state="transcribing"],
+    [data-state="requesting"]
+  ) {
+    --lamp: var(--busy);
+  }
+
+  .tutor-status:is(
+      [data-state="streaming"],
+      [data-state="working"],
+      [data-state="transcribing"]
+    )
+    .activity-led {
+    animation: receiving 0.7s ease-in-out infinite alternate;
+  }
+
+  @keyframes receiving {
+    from {
+      color: var(--ok);
+    }
+
+    to {
+      color: var(--lamp);
+    }
+  }
+
   .panel {
     display: flex;
     flex-direction: column;

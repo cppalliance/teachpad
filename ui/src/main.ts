@@ -23,7 +23,7 @@ function start(): void {
     copy: (text) => navigator.clipboard.writeText(text),
   });
   const navigation = new LessonBar((direction) => page.navigate(direction));
-  document.body.append(navigation.element);
+  document.body.append(navigation.element, chat.status.element);
   const page = new PageView(pagePane, send, navigation, (chapter, section) => {
     chat.setPlace(chapter, section);
   });

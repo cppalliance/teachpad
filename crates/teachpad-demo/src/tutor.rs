@@ -40,7 +40,7 @@ impl Tutor {
         };
 
         session.set_state(ChatState::Working);
-        let _working = Working(session);
+        let mut working = Working(session, ChatState::AwaitingInput);
         let result = tokio::time::timeout(TURN_LIMIT, self.respond(session, &event)).await;
         let problem = match result {
             Ok(Ok(())) => return,
@@ -49,6 +49,7 @@ impl Tutor {
         };
         // Resolve the endpoint again after a failure so a repaired key works.
         self.model = None;
+        working.1 = ChatState::Unavailable;
         session.notice(problem);
         if let StudentEvent::QuizAnswered { quiz, .. } = &event {
             let id = quiz.to_string();
@@ -83,11 +84,11 @@ impl Tutor {
 }
 
 // Dropping a live lesson during inference must also release the composer.
-struct Working<'a>(&'a Session);
+struct Working<'a>(&'a Session, ChatState);
 
 impl Drop for Working<'_> {
     fn drop(&mut self) {
-        self.0.set_state(ChatState::AwaitingInput);
+        self.0.set_state(self.1);
     }
 }
 
@@ -222,7 +223,7 @@ mod tests {
             frames(&session)[0]["page"]["blocks"][0]["status"],
             "submitted"
         );
-        assert_eq!(frames(&session)[1]["state"], "awaiting_input");
+        assert_eq!(frames(&session)[1]["state"], "unavailable");
         tutor.model = model;
         session.say("retry b1").await.expect("retry");
         answer(&mut tutor, &session, &mut events).await;

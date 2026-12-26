@@ -107,7 +107,7 @@ describe("the app shell", () => {
     app.document.querySelector('[role="status"] button').click();
     assert.equal(app.sockets.length, count + 1);
     app.deliver(frames.at(-1));
-    assert.equal(app.document.querySelector('[role="status"]'), null);
+    assert.equal(app.document.querySelector('.chips[role="status"]'), null);
     assert.equal(draft.value, "Unsent");
     assert.deepEqual(app.socket.sent, []);
   });

@@ -119,7 +119,7 @@ const Entry = z.strictObject({
     kind: Speaker,
     text: z.string(),
 });
-const ChatState = z.enum(["working","awaiting_input"]);
+const ChatState = z.enum(["working","streaming","unavailable","awaiting_input"]);
 const Kind = z.discriminatedUnion("type", [
   z.strictObject({
     page: Page,

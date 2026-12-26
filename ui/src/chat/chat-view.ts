@@ -10,6 +10,7 @@ import type { ChatEntry, ChatFrame, SendFrame } from "../protocol";
 import { wording } from "../wording";
 import { Chips } from "./chips";
 import { Composer } from "./composer";
+import { ChatStatus } from "./status";
 
 // A time line shows before the first message and after a gap this long.
 const GAP_MS = 15 * 60 * 1000;
@@ -85,6 +86,7 @@ function iconButton(
 }
 
 export class ChatView {
+  readonly status = new ChatStatus();
   readonly #edges: ChatEdges;
   readonly #place: HTMLElement;
   readonly #log: HTMLElement;
@@ -165,6 +167,7 @@ export class ChatView {
 
   /** Keep the draft while disconnected. A reconnect never sends a message. */
   offline(retry: (() => void) | null): void {
+    this.status.connection("offline");
     this.#composer.setDisabled(true);
     this.#chips.show([]);
     this.#actions.inert = true;
@@ -216,7 +219,10 @@ export class ChatView {
     if (this.#newestReply !== null) {
       this.#newestReply.message.append(this.#actions);
     }
-    if (frame.state === "working") {
+    this.status.connection(frame.state);
+    const busy = frame.state === "working" || frame.state === "streaming";
+    if (busy) {
+      this.status.dictation(null);
       this.#typing = message("assistant");
       const dots = el("div", "bubble in tail typing");
       dots.append(
@@ -229,7 +235,7 @@ export class ChatView {
       this.#log.append(this.#typing);
     }
     this.#chips.show(frame.suggestions);
-    this.#composer.setDisabled(frame.state === "working");
+    this.#composer.setDisabled(busy);
     if (fresh.length > 0 || this.#typing !== null) {
       this.#log.scrollTop = this.#log.scrollHeight;
     }
@@ -287,6 +293,11 @@ export class ChatView {
       this.#edges.send({ type: "say", text: chip });
     } else if (pressed === this.#composer.mic) {
       this.#composer.toggleRecording();
+      this.status.dictation(
+        this.#composer.form.classList.contains("recording")
+          ? "recording"
+          : null,
+      );
     } else if (pressed === this.#copyButton) {
       this.#copy();
     } else if (pressed === this.#speakButton) {
