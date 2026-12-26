@@ -24,23 +24,23 @@ async fn a_session_takes_every_frame_in_the_fixture() {
             ("new_page", json!({})),
             (
                 "pop_quiz",
-                json!({ "question": "What should the chair do first?", "options": [
-                    { "text": "Restate the question", "correct": true },
-                    { "text": "Count the room", "correct": false },
+                json!({ "question": "Which option?", "options": [
+                    { "text": "First option", "correct": true },
+                    { "text": "Second option", "correct": false },
                 ] }),
             ),
             (
                 "pop_quiz",
-                json!({ "question": "Which columns count in favor?", "multiple": true,
+                json!({ "question": "Which options apply?", "multiple": true,
                         "options": [
-                    { "text": "Strongly favor", "correct": true },
-                    { "text": "Neutral", "correct": false },
-                    { "text": "Weakly favor", "correct": true },
+                    { "text": "First", "correct": true },
+                    { "text": "Middle", "correct": false },
+                    { "text": "Third", "correct": true },
                 ] }),
             ),
             (
                 "short_answer",
-                json!({ "question": "What does `std::move` do?" }),
+                json!({ "question": "What does `x` represent?" }),
             ),
             ("continue_button", json!({ "label": "Continue to 3.3" })),
         ],
@@ -76,10 +76,10 @@ async fn a_session_takes_every_frame_in_the_fixture() {
     assert_eq!(
         heard,
         [
-            "Why five columns?",
-            "Quiz b1, attempt 1: chose B \"Count the room\". Incorrect.",
-            "Quiz b2, attempt 1: chose A \"Strongly favor\" and C \"Weakly favor\". Correct.",
-            "Quiz b3 (short answer), attempt 1: the student wrote \"It casts to an rvalue.\"",
+            "Can you explain?",
+            "Quiz b1, attempt 1: chose B \"Second option\". Incorrect.",
+            "Quiz b2, attempt 1: chose A \"First\" and C \"Third\". Correct.",
+            "Quiz b3 (short answer), attempt 1: the student wrote \"My answer.\"",
             "The student pressed \"Continue to 3.3\" on page 1.",
             "The student asked for the last reply again.",
         ],
@@ -92,6 +92,6 @@ async fn a_session_takes_every_frame_in_the_fixture() {
     assert_eq!(page["continue_pressed"], json!(true));
     assert_eq!(
         frames[1]["entries"][1],
-        json!({ "kind": "user", "text": "Why five columns?", "at": crate::common::NOW_MS }),
+        json!({ "kind": "user", "text": "Can you explain?", "at": crate::common::NOW_MS }),
     );
 }

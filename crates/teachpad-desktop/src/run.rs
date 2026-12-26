@@ -1,7 +1,8 @@
 //! Starting and stopping the app: the session, the server, the demo and
 //! the window.
 
-use std::path::{Path, PathBuf};
+use std::ffi::OsString;
+use std::path::Path;
 use std::process::ExitCode;
 use std::time::Duration;
 
@@ -10,7 +11,7 @@ use tauri::async_runtime::JoinHandle;
 use tauri::webview::NewWindowResponse;
 use tauri::{WebviewUrl, WebviewWindowBuilder};
 use tauri_plugin_opener::OpenerExt as _;
-use teachpad_demo::{Pace, STRAW_POLL, Script};
+use teachpad_demo::{Pace, Script};
 use teachpad_server::{Options, bind, serve};
 use teachpad_session::Session;
 use tokio::sync::oneshot;
@@ -23,8 +24,9 @@ const STOP_GRACE: Duration = Duration::from_secs(3);
 
 /// Runs the desktop app and returns its exit code.
 ///
-/// The app plays the script named by its first argument, or the built-in
-/// straw poll lesson, and prints the address it serves on. Everything that
+/// The app opens the public library by default. Pass a pack or script to
+/// open one file, or `--lessons <folder>` to preview a built catalog.
+/// It prints the address it serves on. Everything that
 /// can fail on bad input runs before the window opens, and a failure is
 /// printed with its chain of causes.
 ///
@@ -46,6 +48,17 @@ pub fn run() -> ExitCode {
     }
 }
 
+fn startup(args: &[OsString]) -> anyhow::Result<(Options, Option<Script>)> {
+    match args {
+        [] => Options::from_path(None),
+        [flag, folder] if flag == "--lessons" => {
+            Ok((Options::new().with_local_library(folder)?, None))
+        }
+        [file] if file != "--lessons" => Options::from_path(Some(Path::new(file))),
+        _ => anyhow::bail!("usage: teachpad [--lessons <folder> | <file>]"),
+    }
+}
+
 #[expect(
     clippy::disallowed_methods,
     reason = "this binary entry point installs the one log subscriber of the process"
@@ -56,7 +69,8 @@ fn start() -> anyhow::Result<ExitCode> {
         .finish();
     tracing::subscriber::set_global_default(subscriber).context("install the log subscriber")?;
 
-    let script = read_script(std::env::args_os().nth(1).map(PathBuf::from).as_deref())?;
+    let args: Vec<_> = std::env::args_os().skip(1).collect();
+    let (options, script) = startup(&args)?;
     let listener = bind(None)?;
     let address = listener
         .local_addr()
@@ -72,14 +86,15 @@ fn start() -> anyhow::Result<ExitCode> {
         // A dropped sender stops the server too.
         let _ = stopped.await;
     };
-    let server =
-        tauri::async_runtime::spawn(serve(listener, session.clone(), Options::new(), shutdown));
-    let demo = tauri::async_runtime::spawn(async move {
-        let played = teachpad_demo::run(&session, &mut events, &script, Pace::Live).await;
-        if let Err(error) = played {
-            let chain = format!("{:#}", anyhow::Error::new(error));
-            tracing::error!(error = %chain, "the script stopped");
-        }
+    let server = tauri::async_runtime::spawn(serve(listener, session.clone(), options, shutdown));
+    let demo = script.map(|script| {
+        tauri::async_runtime::spawn(async move {
+            let played = teachpad_demo::run(&session, &mut events, &script, Pace::Live).await;
+            if let Err(error) = played {
+                let chain = format!("{:#}", anyhow::Error::new(error));
+                tracing::error!(error = %chain, "the script stopped");
+            }
+        })
     });
 
     let app = tauri::Builder::default()
@@ -104,19 +119,11 @@ fn start() -> anyhow::Result<ExitCode> {
         .context("build the desktop application")?;
     let code = app.run_return(|_app, _event| {});
 
-    demo.abort();
+    if let Some(task) = demo {
+        task.abort();
+    }
     tauri::async_runtime::block_on(stop_server(stop, server));
     Ok(u8::try_from(code).map_or(ExitCode::FAILURE, ExitCode::from))
-}
-
-/// Reads the script at `path`, or the built-in straw poll lesson.
-fn read_script(path: Option<&Path>) -> anyhow::Result<Script> {
-    let Some(path) = path else {
-        return Script::parse(STRAW_POLL).context("parse the built-in script");
-    };
-    let text = std::fs::read_to_string(path)
-        .with_context(|| format!("read the script {}", path.display()))?;
-    Script::parse(&text).with_context(|| format!("parse the script {}", path.display()))
 }
 
 /// Opens the one window of the app on the server's address.
@@ -219,15 +226,40 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_built_in_lesson_plays_when_no_script_is_named() {
-        read_script(None).expect("the built-in script parses");
+    fn startup_opens_the_library_without_a_script() {
+        assert!(startup(&[]).expect("open library").1.is_none());
+    }
+
+    #[test]
+    fn a_local_catalog_opens_without_a_startup_script() {
+        let folder = tempfile::tempdir().expect("create catalog folder");
+        std::fs::write(folder.path().join("manifest.json"), r#"{"lessons":[]}"#)
+            .expect("write catalog");
+        let args = [
+            OsString::from("--lessons"),
+            folder.path().to_owned().into_os_string(),
+        ];
+        assert!(startup(&args).expect("open local catalog").1.is_none());
+    }
+
+    #[test]
+    fn the_library_switch_requires_one_folder_and_excludes_a_file() {
+        for args in [
+            vec!["--lessons"],
+            vec!["--lessons", "dist", "one.teachpad"],
+            vec!["one.teachpad", "--lessons", "dist"],
+        ] {
+            let args: Vec<_> = args.into_iter().map(OsString::from).collect();
+            let error = startup(&args).expect_err("invalid launch arguments");
+            assert!(error.to_string().contains("usage: teachpad"));
+        }
     }
 
     #[test]
     fn a_script_that_cannot_be_read_is_reported_with_its_path_and_cause() {
         let folder = tempfile::TempDir::new().expect("a temp folder");
         let missing = folder.path().join("missing.json");
-        let error = read_script(Some(&missing)).expect_err("the file is missing");
+        let error = Options::from_path(Some(&missing)).expect_err("the file is missing");
         let chain = format!("{error:#}");
         assert!(chain.starts_with(&format!("read the script {}: ", missing.display())));
 
@@ -237,7 +269,7 @@ mod tests {
             r#"[{ "tool": "new_page" }, { "shout": "Hello." }]"#,
         )
         .expect("the script is written");
-        let error = read_script(Some(&broken)).expect_err("the second step is no step");
+        let error = Options::from_path(Some(&broken)).expect_err("the second step is no step");
         let chain = format!("{error:#}");
         assert!(chain.starts_with(&format!(
             "parse the script {}: step 2 is not a step: ",
@@ -250,6 +282,11 @@ mod tests {
         let folder = tempfile::TempDir::new().expect("a temp folder");
         let path = folder.path().join("one-page.json");
         std::fs::write(&path, r#"[{ "tool": "new_page" }]"#).expect("the script is written");
-        read_script(Some(&path)).expect("the script parses");
+        assert!(
+            startup(&[path.into_os_string()])
+                .expect("the script parses")
+                .1
+                .is_some()
+        );
     }
 }

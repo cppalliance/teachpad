@@ -6,7 +6,7 @@ todos:
     content: Settle the executive summary with Vinnie by editing draft 2 in the plan file
     status: completed
   - id: move-image
-    content: Move ui7-20-errors-bottom-essay-v2.jpg from teachpad/design/scratch/ to teachpad/images/, untracked
+    content: Prepare the third concept illustration for the vision document
     status: completed
   - id: draft-document
     content: Write teachpad/vision.md in five chunks, following the outline and the settled summary
@@ -119,21 +119,15 @@ flowchart TD
 - **Market size and marketplace mechanics stay outside this report.** The competitor question becomes "what deployed adaptive systems do and what they publish". (confidence: medium - it keeps this document on adaptive learning)
 - **The document says "we"** and leaves the company name to you. (confidence: medium - the written knowledge vision does the same)
 - **"TeachPad" names the product, "tutor" names the model that teaches.** (confidence: medium - it keeps the two apart for the reader)
-- **Three pictures, one new file.** The report reuses the two pictures the CI and release plan put in `teachpad/images/`, and adds one. (confidence: medium - the README and the report then share one set, and each picture shows one part of the loop)
-  - `ui7-18-concepts-bottom-quiz-v2.jpg`, already in `images/`: a pop quiz, with the tutor confirming the answer. It shows measuring.
-  - `ui7-19-errors-top-progress-v2.jpg`, already in `images/`: the progress box and the tutor naming what unlocks the next chapter. It shows the mastery gate.
-  - `ui7-20-errors-bottom-essay-v2.jpg`, one of the two you attached: the "Tailored for you" note, a short essay and the tutor guiding the student. It shows adapting, and it is the foot of the same page as the progress picture. It moves from `design/scratch/` to `images/` with its name unchanged, the way the other two did.
-  - `ui7-01-straw-poll-top-quiz.jpg`, the other one you attached, stays in scratch. It shows a quiz, which the first picture covers.
-- **Captions say "Design concept"**, as the README's captions do. The pictures are renders, and the app follows `design/`.
+- The three original concept illustrations showed a quiz, a progress indicator and a tailored note. They are now archived in [TeachPad lessons](https://github.com/cppalliance/teachpad-lessons).
 - **The report links to nothing in the classroom repository.** The knowledge vision is paraphrased, per your instruction. The same goes for the class transcripts and the student outputs: the report uses what they say in its own words. (confidence: medium - you named the one file, and the same reasoning covers the rest of that repository)
 - **Links the report keeps:** files inside the TeachPad repository by relative path, the SAGE paper and the tutor prototype by their GitHub addresses, and the cited studies. (confidence: medium - the tutor prototype is where each adaptive rule and its citation come from)
-- **One README line changes, in the same commit as the report.** The Layout entry for `images/` says "the two concept renders at the top of this file", and it gets reworded to cover the third picture and to point at `vision.md`. That edit waits until the CI and release plan has committed its README change.
 - **The date line is dropped.** The report follows the other documents at the repository root, which end with their last section.
 
 ## Steps
 
 1. **Settle the executive summary.** You edit draft 2 above in this plan file, and I revise until you say it is right. Everything after this step reads from the settled text.
-2. **Move `ui7-20-errors-bottom-essay-v2.jpg`** from `teachpad/design/scratch/` to `teachpad/images/`, and leave it untracked.
+2. Prepare the tailored note illustration for the adaptive learning discussion.
 3. **Write `teachpad/vision.md` in five chunks:** sections 1 to 3, sections 4 and 5, sections 6 to 8, sections 9 and 10, section 11.
 4. **Check it, three passes in parallel.** A style pass covers dashes, mermaid label length, the wording rules and links. A fact pass has a subagent compare every number, quote and rule against the workspace sources. A citation pass has a subagent confirm each named paper on the web.
 5. **Hand it to you for review.** The commit waits for your word. `master` is the head of the release pull request, so a commit pushed while that pull request is open becomes part of it. You choose then whether the report rides in that pull request or waits until it lands.

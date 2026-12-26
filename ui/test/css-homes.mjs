@@ -17,6 +17,7 @@ const TOKENS = "tokens.css";
 // side alone, so it leaves this file out.
 const APP_ONLY = ["layout.css"];
 const SHEETS = [
+  { file: "home.html", side: "home/" },
   { file: "page-contact-sheet.html", side: "page/" },
   { file: "chat-panel.html", side: "chat/" },
 ];

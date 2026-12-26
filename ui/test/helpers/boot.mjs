@@ -38,24 +38,16 @@ function setGlobal(name, value) {
   });
 }
 
-/** Reads a JSON file by its path from the repository root. */
-export async function readJson(...parts) {
-  return JSON.parse(await readFile(path.join(repoDir, ...parts), "utf8"));
-}
-
-/** The frames the app sends for the contact-sheet sample. */
-export function sampleFrames() {
-  return readJson("samples", "contact-sheet.frames.json");
-}
-
 /** One named example of each frame the UI sends. */
-export function studentFrames() {
-  return readJson(
+export async function studentFrames() {
+  const fixture = path.join(
+    repoDir,
     "crates",
     "teachpad-session",
     "fixtures",
     "student-frames.json",
   );
+  return JSON.parse(await readFile(fixture, "utf8"));
 }
 
 /**
@@ -70,10 +62,14 @@ export function studentFrames() {
  * - `showEdge(page, edge, visible)` fires the scroll observer for one end.
  * - `close()` puts console.warn back.
  */
-export async function boot() {
+export async function boot({
+  lesson = false,
+  home = false,
+  address = "http://127.0.0.1:7910/",
+} = {}) {
   const html = await readFile(path.join(distDir, "index.html"), "utf8");
   const { window } = new JSDOM(html, {
-    url: "http://127.0.0.1:7910/",
+    url: address,
     pretendToBeVisual: true,
   });
 
@@ -187,6 +183,11 @@ export async function boot() {
     setGlobal(name, window[name]);
   }
 
+  if (lesson || home) {
+    const marker = window.document.createElement("meta");
+    marker.name = home ? "teachpad-home" : "teachpad-lesson";
+    window.document.head.append(marker);
+  }
   boots += 1;
   const bundle = pathToFileURL(path.join(distDir, "app.js")).href;
   await import(`${bundle}?boot=${boots}`);

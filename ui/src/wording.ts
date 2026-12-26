@@ -14,7 +14,37 @@ function listOf(names: readonly string[]): string {
 const recordingLabel = "Recording…";
 
 export const wording = {
+  library: {
+    brand: "TeachPad",
+    title: "Lesson library",
+    refresh: "Refresh",
+    loading: "Syncing lessons…",
+    empty: "No lessons yet",
+    emptyHint: "Refresh the library to check for new lessons.",
+    unavailable: "Couldn’t load the library",
+    offlineHint: "Check your connection and try again.",
+    retry: "Try again",
+    start: "Start lesson",
+    opening: "Opening…",
+    openFailed: "Couldn’t open this lesson. Try again or refresh the library.",
+    count: (n: number, offline = false): string => {
+      if (offline)
+        return n === 1
+          ? "Offline · 1 saved lesson"
+          : `Offline · ${n} saved lessons`;
+      return n === 1 ? "1 lesson" : `${n} lessons`;
+    },
+    duration: (minutes: number): string => {
+      const hours = Math.floor(minutes / 60);
+      const rest = minutes % 60;
+      return [hours ? `${hours} hr` : "", rest ? `${rest} min` : ""]
+        .filter(Boolean)
+        .join(" ");
+    },
+    by: (author: string): string => `By ${author}`,
+  },
   page: {
+    home: "Home",
     /** The title of a page that names no chapter. */
     untitled: "Lesson",
     chapter: (number: number): string => `Chapter ${number}`,

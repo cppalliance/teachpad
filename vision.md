@@ -1,5 +1,7 @@
 # TeachPad Vision: An Adaptive Learning Companion
 
+This document records the original adaptive learning proposal and its textbook prototype. For the current library and lesson format, see the [architecture](ARCHITECTURE.md) and [lesson authoring guide](docs/lesson-plans.md).
+
 ## Executive summary
 
 TeachPad is an adaptive learning program. It teaches one student at a time, measures what that student understands as the lesson goes, and picks each next step from that measurement. In studies Benjamin Bloom reported in 1984, the average tutored student scored above 98 percent of a conventional class. Our aim is that result for every learner.
@@ -45,9 +47,7 @@ The whole design comes down to two questions. How do we measure a student's prog
 
 The student works in one window with two panes. The left pane is a textbook page that the tutor writes as the lesson goes. The right pane is a chat with the tutor.
 
-![Design concept: a pop quiz on the textbook page, with the tutor confirming the answer in the chat](images/ui7-18-concepts-bottom-quiz-v2.jpg)
-
-*Design concept. The page asks, the student answers, and the tutor responds.*
+The page asks, the student answers, and the tutor responds.
 
 The tutor builds the page from 21 page commands: running text, footnotes, bar charts, tree diagrams, timelines, boxes and quizzes. Color tells the student what each box is for.
 
@@ -62,9 +62,7 @@ Teaching and measuring happen in the same place. Every quiz on the page is also 
 
 ## Measuring progress
 
-![Design concept: a progress box on the textbook page, with the tutor saying what unlocks the next chapter](images/ui7-19-errors-top-progress-v2.jpg)
-
-*Design concept. Progress is counted in milestones, and the next chapter opens when the review is passed.*
+Progress is counted in milestones, and the next chapter opens when the review is passed.
 
 **What the tutor can see.** The app reports every student action to the tutor as one line of text:
 
@@ -100,9 +98,7 @@ The student model scores skills, never the person. It records what this student 
 
 ## When the student is stuck
 
-![Design concept: a note tailored to the student and a short essay question, with the tutor guiding the student to an example](images/ui7-20-errors-bottom-essay-v2.jpg)
-
-*Design concept. The yellow box ties the lesson to this student's own projects, and the tutor leads the student to find the example.*
+The yellow box ties the lesson to this student's own projects, and the tutor leads the student to find the example.
 
 The tutor prototype reads three signs that a student is stuck: a partly right answer, a missed quiz question, and two failures in a row at a practice gate. Each sign has its own response.
 

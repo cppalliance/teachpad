@@ -1,6 +1,6 @@
 # Use TeachPad
 
-Open TeachPad and try the built-in **Taking a Straw Poll** lesson. Read the table on the left, then ask the tutor on the right “What does the middle column mean?” The tutor can use the table and your earlier messages to answer. You can keep talking while the lesson waits for you.
+Open TeachPad. On **Home**, choose a card by its cover, title, author, level and estimated time. Select **Start lesson**. TeachPad opens the verified local copy beside the tutor. Select **Home** at any time to return to the library.
 
 ## Start a session
 
@@ -15,14 +15,41 @@ Open TeachPad and try the built-in **Taking a Straw Poll** lesson. Read the tabl
 
 Both commands serve the same single-page application on your computer. Each launch creates a **separate session**. To see the desktop session in a browser, open the exact `http://127.0.0.1:…` address printed by that desktop process. For the browser demo, open the address printed by the demo. The port can change on every launch.
 
-Everyone connected to one address shares the lesson, answers and chat. Refreshing the page reloads the current session. Closing a browser tab leaves the server running. **Stopping the process clears the session**, including your answers and conversation.
+## Find and resume lessons
 
-## Work through a lesson
+Home checks the [public catalog](https://github.com/cppalliance/teachpad-lessons/releases/tag/catalog) and syncs every lesson and cover to disk. The first launch needs an internet connection. On Windows, the library lives in `%LOCALAPPDATA%\TeachPad\lessons`. TeachPad compares UTC update dates, checks SHA-1 and SHA-256 for each archive and replaces missing or damaged files. Choose **Refresh** to run the check again.
+
+If an update fails, **Offline** means the last verified library is ready to use. If there is no usable local copy, reconnect and retry. When a download fails, TeachPad keeps the previous manifest until it has verified every new file.
+
+**Previous** and **Next** follow the lesson’s own rules. If Next is disabled, check the page for an unfinished activity. The tutor receives the author’s objectives and notes. Describe the current screen when asking a question.
+
+When you return to the same published pack in this tab, a lesson that supports checkpoints can resume your work if session storage is available. A changed download starts fresh. The server keeps the three most recently opened lessons in memory, each with its own tutor conversation shared across clients at that address. Closing the process clears these sessions. Save any work you want to keep using the lesson’s own export controls.
+
+## Preview a development library
+
+In the [lessons repository](https://github.com/cppalliance/teachpad-lessons), run `npm ci` once and `npm run build` after editing the loose files. Point the app at the resulting directory containing `manifest.json`, covers and archives.
+
+```powershell
+teachpad.exe --lessons C:\path\to\teachpad-lessons\dist
+```
+
+Or from the TeachPad source repository, with the two repositories side by side, use `cargo run -p teachpad-desktop -- --lessons ../teachpad-lessons/dist`. For a browser session use `cargo run -p teachpad-server --example serve -- --lessons ../teachpad-lessons/dist`. Rebuild and choose **Refresh** to see a change. This mode reads only the given directory for lessons and leaves the public library alone. The optional live tutor still uses its configured provider.
+
+## Open a local file
+
+On Windows, drag a trusted `.teachpad` archive onto `teachpad.exe`. Leave it zipped. To preview from source, replace the filename below with the path to your archive or JSON script. Local previews do not need a catalog connection.
+
+```sh
+cargo run -p teachpad-desktop -- preview.teachpad
+cargo run -p teachpad-server --example serve -- --script preview.teachpad
+```
+
+## Work through a script lesson
 
 1. Choose a quiz option and press **Check answer**. A wrong choice shows feedback and becomes unavailable. For a select-all question, keep the right choices and try the remaining ones.
 2. Type a question or select a suggestion to send it immediately. While the tutor replies, the composer shows that it is busy. Use **Regenerate** to ask for another explanation.
-3. Press **Next** at the foot of the first straw poll page. Use the page controls to revisit earlier material. When asking about an earlier page, mention its page number so the tutor can retrieve it.
-4. Submit a written answer on the second page. Read the feedback below it. If the tutor marks it incorrect, use **Try again** to revise it. You can still ask questions after the last page.
+3. Press **Next** at the foot of a page when it is available. Use the page controls to revisit earlier material. When asking about an earlier page, mention its page number so the tutor can retrieve it.
+4. Submit a written answer when prompted. Read the feedback below it. If the tutor marks it incorrect, use **Try again** to revise it. You can still ask questions after the last page.
 
 ## Dictate a question
 
@@ -45,7 +72,7 @@ Scroll up to read earlier messages or return to the bottom to follow the reply.
 
 The lesson and choice quizzes work offline. Chat and written feedback use **Gemini 4 Hydrogen with low thinking**. TeachPad looks up Gemini credentials through Runvil when you first need the tutor. If you already configured Gemini there, start chatting. Alternatively, set `GEMINI_API_KEY` in the environment that starts TeachPad and relaunch it.
 
-Live requests send the latest lesson page, the conversation and your question or submitted work to Gemini. The tutor can also request earlier pages from this session. Keep credentials out of lesson files and chat.
+Live requests send the conversation and your question to Gemini. Script lessons also send the latest page and any work submitted for feedback. The tutor can request earlier script pages from this session. Website packs supply lesson context such as objectives and teaching notes. Keep credentials out of lesson files and chat.
 
 | What happened | What to do |
 | --- | --- |
@@ -53,14 +80,7 @@ Live requests send the latest lesson page, the conversation and your question or
 | A submitted answer has no grade and chat offers a retry | Send the exact retry text shown in chat, such as `retry b1`. This reuses the submission without adding a quiz attempt. |
 | The UI lost its connection | Keep the server running. The UI retries automatically and then offers **Reconnect to TeachPad**. Check the restored page before resubmitting anything. |
 
-## Open a different lesson
-
-Pass a JSON lesson file when starting TeachPad. These commands open the same [two-page example](../samples/sharing-oranges.json) in separate sessions.
-
-```sh
-cargo run -p teachpad-desktop -- samples/sharing-oranges.json
-cargo run -p teachpad-server --example serve -- --script samples/sharing-oranges.json --fast
-```
+## Browser options
 
 The browser demo accepts `--fast` to skip the delay between steps and `--port 8787` to request a fixed port. A lesson can still pause for Next. For UI development, run `npm --prefix ui run watch` in another terminal and pass `--ui ui/dist` to the demo.
 

@@ -6,8 +6,8 @@
 #
 # The third step is the one that shows the window works: the app prints its
 # address and serves its page before a window exists. The server logs
-# "socket opened" for each socket, and the page in the window opens the
-# first one. launch.sh is the same check for macOS and Linux.
+# "library requested" when the window runs the Home script.
+# launch.sh is the same check for macOS and Linux.
 #
 # Usage: launch.ps1 -App <path to teachpad.exe>
 param([Parameter(Mandatory = $true)][string]$App)
@@ -32,7 +32,7 @@ function Fail([string]$Message) {
 }
 
 if (-not (Test-Path -LiteralPath $App)) { throw "launch: there is no app at $App" }
-$process = Start-Process -FilePath $App -PassThru -RedirectStandardOutput $stdout -RedirectStandardError $stderr
+$process = Start-Process -FilePath $App -WindowStyle Hidden -PassThru -RedirectStandardOutput $stdout -RedirectStandardError $stderr
 # With redirected streams, ExitCode stays empty unless the handle is read
 # while the process runs.
 $null = $process.Handle
@@ -61,11 +61,10 @@ try {
   }
   if ($script.RawContentLength -le 0) { Fail "$($url)app.js is empty" }
 
-  # 3. The page in the window connects back. The two requests above open
-  # no socket, so the first "socket opened" comes from the window.
+  # 3. Only the window requests the catalog.
   $connected = $false
   foreach ($attempt in 1..$limit) {
-    if (Select-String -LiteralPath $stderr -SimpleMatch 'socket opened' -Quiet) { $connected = $true; break }
+    if (Select-String -LiteralPath $stderr -SimpleMatch 'library requested' -Quiet) { $connected = $true; break }
     if ($process.HasExited) { Fail "the app exited with code $($process.ExitCode) before the page in its window connected" }
     Start-Sleep -Seconds 1
   }

@@ -64,7 +64,7 @@ impl Frame {
 /// ```
 /// use teachpad_session::StudentFrame;
 ///
-/// let frame: StudentFrame = serde_json::from_str(r#"{ "type": "say", "text": "Why five columns?" }"#)?;
+/// let frame: StudentFrame = serde_json::from_str(r#"{ "type": "say", "text": "Can you explain?" }"#)?;
 /// let unknown = serde_json::from_str::<StudentFrame>(r#"{ "type": "shout" }"#);
 /// assert!(unknown.is_err());
 /// # let _ = frame;
@@ -117,7 +117,7 @@ mod tests {
     #[test]
     fn a_page_frame_holds_one_whole_page_and_the_page_count() {
         let mut lesson = Lesson::default();
-        let start = json!({ "section_number": "3.2", "section_title": "Taking a Straw Poll" });
+        let start = json!({ "section_number": "3.2", "section_title": "Section title" });
         let command = Command::parse("new_page", &start).expect("the arguments parse");
         lesson.apply(command).expect("the command applies");
         let page = lesson.pages().first().expect("the lesson has a page");
@@ -132,7 +132,7 @@ mod tests {
                 "page": {
                     "number": 1,
                     "section_number": "3.2",
-                    "section_title": "Taking a Straw Poll",
+                    "section_title": "Section title",
                     "chapter_opener": true,
                     "blocks": [],
                     "footnotes": [],
@@ -189,7 +189,7 @@ mod tests {
                 StudentKind::Answer {
                     quiz: quiz("b3"),
                     picks: None,
-                    text: Some("It casts to an rvalue.".to_owned()),
+                    text: Some("My answer.".to_owned()),
                 },
             ),
             (
@@ -202,7 +202,7 @@ mod tests {
             (
                 "say",
                 StudentKind::Say {
-                    text: "Why five columns?".to_owned(),
+                    text: "Can you explain?".to_owned(),
                 },
             ),
         ];

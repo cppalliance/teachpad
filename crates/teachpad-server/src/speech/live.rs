@@ -117,6 +117,9 @@ mod tests {
         let (_stop, stopping) = watch::channel(false);
         let (open, _closed) = mpsc::channel(1);
         let app = router(AppState {
+            library_folder: None,
+            home: false,
+            lesson: None,
             speech: speech.clone(),
             session: testing::session(),
             ui: UiSource::Embedded,

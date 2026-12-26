@@ -6,21 +6,11 @@ A lesson plan is a website in a ZIP file. It comes with a map of what the studen
 
 The author decides **what counts as good work**. TeachPad makes sure **the student has done that work before moving on**. The distinction matters most when a score alone would give the wrong impression.
 
-## A student gets the question right
+## A student opens a lesson
 
-A calculus lesson opens with a curve and a tangent the student can drag. The student finds a point where the derivative is negative, passes a multiple-choice question, then writes this explanation.
+The student opens Home and chooses a lesson. The host verifies the archive, opens its website beside the tutor, and passes the saved checkpoint to the site. The student can start an exercise, ask for a hint, go Home and return to the same question. The website tells the host when to enable **Next**.
 
-> The derivative is negative because the point is below the horizontal axis.
-
-The author anticipated this mistake. The student has confused the height of the curve with its slope. A quiz counter would miss it. The author has given the tutor and the gate different instructions for just this case.
-
-The tutor lets the student experiment. When the student keeps choosing points below the axis, the tutor asks, “Can you find a stretch where the curve is above zero and falling?” The student marks one and rewrites the explanation.
-
-At the gate, a separate evaluation reads both explanations, the marked graph, the quiz result and the help the student received. The author wants one explanation on a fresh graph without help. The evaluation asks for that evidence. TeachPad keeps the next milestone closed. The website supplies another graph, and the tutor gives the student room to try.
-
-Once the student succeeds, TeachPad enables **Continue**. The student can finish exploring the graph before moving on. Later, the author can study how often students who received that hint succeeded on their own.
-
-The calculus author supplied the graph, the misconception, the teaching advice and the standard for passing. Nothing about tangents had to be added to TeachPad.
+Today the author controls progression inside the website. The record, model-assisted gates and prompt endpoint below are proposals. The [worked lesson design](https://github.com/cppalliance/teachpad-lessons/blob/master/design/lesson-plans.md) shows how a quiz answer and a written explanation can disagree and why assistance matters.
 
 ## Three things we can build independently
 
@@ -36,78 +26,9 @@ TeachPad can publish a reference authoring kit and use it for its own lessons. A
 
 ## What the student installs
 
-Put one ZIP per lesson in the library directory. Here is one possible layout for the calculus lesson. Names and fields below illustrate the contract we need to settle.
+The [lesson repository](https://github.com/cppalliance/teachpad-lessons) publishes a rolling catalog, covers and ZIPs. Home checks for changes and keeps verified copies in the user's local data directory. Browsing the catalog never runs a lesson's scripts. Developers can replace the public source with a read-only build directory using `--lessons <folder>`.
 
-```text
-calculus.zip
-  manifest.json
-  cover.webp
-  plan.json
-  shared/
-    math.css
-    plot.js
-  slope/
-    index.html
-    graph.js
-    questions.json
-    feedback.md
-    tutor.md
-    gate.md
-  rates/
-    index.html
-    lab.html
-    tutor.md
-    gate.md
-```
-
-Only the manifest needs a conventional location. It tells TeachPad how to display the lesson and where to find its map. The map names the entry pages, prompts and assets. The author chooses how to arrange the rest.
-
-### Browse without running the website
-
-TeachPad reads the ZIP directory and a small root manifest. It loads cover art as cards come into view. Browsing a shelf of a hundred lessons should run no lesson code and make no model calls.
-
-```json
-{
-  "format": 1,
-  "id": "example.calculus",
-  "revision": 3,
-  "title": "What does a derivative tell you?",
-  "summary": "Read the slope of a curve and use it to explain a rate of change.",
-  "author": "Example Mathematics Group",
-  "level": "Beginner",
-  "minutes": [20, 35],
-  "prerequisites": ["Read a coordinate graph", "Find the slope of a line"],
-  "cover": "cover.webp",
-  "plan": "plan.json"
-}
-```
-
-TeachPad draws a consistent card with the cover, title, summary, estimated time, level and prerequisites. It adds **Start** or **Resume** from the student's own record. A missing cover gets a fallback. A broken or incompatible lesson should explain its own problem and leave the rest of the shelf usable.
-
-On selection, validate the archive, resolve local references and pin the run to the selected revision and exact file contents. Keep progress outside the ZIP. Replacing a file on disk must never silently change an exercise, an assessment prompt or the meaning of past work in an active run.
-
-### A milestone can have many pages
-
-A page is somewhere the student can go. A milestone describes something the student can do. A gate decides when the student has demonstrated it. The distinction lets a student move between a graph, an explanation and a notebook without passing three artificial gates.
-
-An entry in `plan.json` might look like this.
-
-```json
-{
-  "id": "slope",
-  "title": "Height and slope",
-  "objective": "Explain the sign of a derivative from a graph.",
-  "prerequisites": [],
-  "entry": "slope/index.html",
-  "prompts": { "explain_slope": "slope/feedback.md" },
-  "tutor": "slope/tutor.md",
-  "gate": "slope/gate.md"
-}
-```
-
-The map supplies stable milestone IDs, a suggested order, dependencies and the pages belonging to each milestone. A later milestone can depend on `slope`. A student can revisit an earlier one. A remedial visit has a return point. The map need not prescribe how a student explores a page or how many questions an activity asks.
-
-TeachPad owns access to milestone entry points and their resources, including direct links and restored tabs. The author declares which files are shared across milestones. Keep later exercises out of shared bundles if early access would spoil them. A local ZIP can always be inspected by its owner. The gate governs the learning experience inside TeachPad.
+An archive contains a root manifest, a learning map, optional tutor instructions and the public `web/` tree. One milestone can span several pages or exercises in the same website. The [authoring guide](../docs/lesson-plans.md) describes the current format and MessagePort contract. The [route catalog](../docs/routes.json) describes the server.
 
 ## What the website can do
 
@@ -130,14 +51,14 @@ The following operations describe the boundary. The exact names are provisional.
 
 | Direction | Operation | Example |
 | --- | --- | --- |
-| Website to TeachPad | Record an observation | The student moved the tangent from A to B |
+| Website to TeachPad | Record an observation | The student moved a control from A to B |
 | Website to TeachPad | Present an exercise and report an attempt | Record the rendered variant, response and local verdict |
 | Website to TeachPad | Submit a version of an artifact | Save an essay, graph selection, program or circuit |
-| Website to TeachPad | Invoke a bundled Runvil prompt | Ask for feedback on the explanation beside the graph |
+| Website to TeachPad | Invoke a bundled Runvil prompt | Ask for feedback on the explanation beside the exercise |
 | Website to TeachPad | Request help or a gate evaluation | The student has submitted the final explanation |
 | TeachPad to website | Return a prompt result or error | Match the reply to the request that started the run |
 | TeachPad to website | Open or restore a milestone | Supply the entry point, saved activity state and current access |
-| TeachPad to website | Deliver a permitted teaching action | Show a fresh graph using an action the site declared |
+| TeachPad to website | Deliver a permitted teaching action | Show a fresh question using an action the site declared |
 | TeachPad to website | Report the gate outcome | Keep working, or offer Continue |
 
 A site can attach subject-specific data to an event. TeachPad needs a stable event type, the activity and instance it concerns, and an intelligible description for the tutor and record. It need not understand the circuit format or how the plotting library works. It assigns the student, run, milestone, event order and time. It distinguishes claims from the website, statements by the student, tutor actions and evaluation results.
@@ -152,7 +73,7 @@ TeachPad keeps a time-ordered record of the whole interaction. From it the appli
 
 Keep what the student saw, what they did and what happened as a result. Include page visits, generated question instances, attempts, submitted work and revisions, requests for help, hints and solutions shown, messages in both directions, tool actions, gate evaluations, transitions, pauses and returns. Give each entry a stable ID. Link large artifacts by ID and keep the actual content with the run.
 
-TeachPad can record its own actions directly. A custom canvas looks much the same to a browser whether the student has built a circuit or drawn a doodle. The author must report the meaningful actions and supply the state needed to reconstruct them. For the graph, record a completed drag, its coordinates and the curve being explored. The authoring kit should make that as easy as recording a button press.
+TeachPad can record its own actions directly. A custom canvas looks much the same to a browser whether the student has built a circuit or drawn a doodle. The author must report the meaningful actions and supply the state needed to reconstruct them. For a drag, record the selected object and its initial and final coordinates. The authoring kit should make that as easy as recording a button press.
 
 Preserve enough information to show the original interaction without asking a model to regenerate a reply or a website to roll the dice again. Record the lesson revision, displayed variants, prompt versions, model selections, results and the inputs each decision used. Keep website checkpoints for resuming interactive state. A transcript alone cannot restore a half-built circuit.
 
@@ -160,40 +81,7 @@ Preserve enough information to show the original interaction without asking a mo
 
 When the student asks to advance, freeze a snapshot of the relevant record. Render it as Markdown. Include the objective, attempts, assistance and artifacts in a form a teacher could review. The author can describe which work matters for this judgment. TeachPad retains the underlying history and labels omissions, missing work and the source of each entry.
 
-Here is the first gate evaluation in the calculus lesson.
-
-```markdown
-# Height and slope
-
-Explain the sign of a derivative from a graph.
-
-## Quiz
-
-- Q12, first attempt, correct, no help.
-  Selected a point where the curve was falling below the horizontal axis.
-
-## Written work
-
-- E13, first explanation, before help
-  > The derivative is negative because the point is below the horizontal axis.
-
-## Assistance
-
-- H14, tutor hint
-  > Can you find a stretch where the curve is above zero and falling?
-
-## Revised work
-
-- G15, marked graph, after H14. Attached as graph-15.png.
-  The marked segment is above zero and slopes downward.
-- E16, revised explanation, after H14
-  > The height is positive, but y decreases as x increases.
-  > That's why the derivative is negative.
-
-## Independent work since the hint
-
-No fresh graph attempted yet.
-```
+The [worked example](https://github.com/cppalliance/teachpad-lessons/blob/master/design/lesson-plans.md#the-progress-file) includes submitted work, revisions, help received and evidence of independent work.
 
 A short essay can appear in full. For a long program, a drawing or a sequence of revisions, include a description and a stable reference. An evaluation tool can fetch the original from that snapshot. If a required artifact cannot be read, report the gap. The evaluator should never have to guess what a missing attachment showed.
 
@@ -201,7 +89,7 @@ The Markdown is a view of the record. It can be regenerated for another purpose 
 
 ## The tutor and the prompt service
 
-TeachPad has two independent ways to work with a model. **The tutor chat always runs in TeachPad's custom Rust harness.** The Host also provides a Runvil prompt service. The lesson's TypeScript can call it directly, even if the student has never opened the chat. TeachPad itself uses the same service to evaluate gates.
+The proposal separates two ways of working with a model. **The tutor chat always runs in TeachPad's custom Rust harness.** The Host also provides a Runvil prompt service. The lesson's TypeScript can call it directly, even if the student has never opened the chat. TeachPad itself uses the same service to evaluate gates.
 
 ```text
 Tutor chat       ↔  TeachPad's Rust teaching harness  ↔  model client
@@ -211,11 +99,9 @@ Gate controller  ↔  Host prompt service              ↔  Runvil run
 
 ### Live tutoring with a TeachPad harness
 
-TeachPad owns the interactive loop in Rust. It receives student actions, keeps the message history, decides when to invite a model response, streams replies, handles interruptions and offers tools. Moving a graph need not trigger an inference call. A student can keep experimenting while the tutor stays quiet.
+TeachPad owns the interactive loop in Rust. It receives student actions, keeps the message history, decides when to invite a model response, streams replies, handles interruptions and offers tools. Moving a control need not trigger an inference call. A student can keep experimenting while the tutor stays quiet.
 
-At each milestone the harness reads `slope/tutor.md` as teaching notes and includes them in the model's context. It never executes those notes as a Runvil prompt. Here is what they might say.
-
-> Let the student move the tangent and make a prediction before explaining it. Give them time to be wrong. If they keep choosing points below the axis, ask them to find a falling stretch above it. Let them describe what changed. Save the formal definition for when they can talk about slope. During the independent check, wait for their explanation before helping.
+The harness includes the author's tutor notes as teaching guidance. They can describe when to let students experiment, which mistakes warrant a hint and how to invite a student to explain an answer.
 
 The model judges when an experiment has turned into a struggle and what clue might help. The harness records what help actually reached the student. If the student asks for help during an independent attempt, the tutor can help and the record will show that the attempt was assisted.
 
@@ -225,7 +111,7 @@ Use the existing Plugin interfaces where they fit TeachPad's own tools. Check wh
 
 ### A lesson calls a bundled Runvil prompt
 
-Suppose the graph has a **Check my explanation** button. The author wants one sentence of feedback under the graph. The click handler can call `await teachpad.runPrompt("explain_slope", { explanation, graphId })` and display the returned text in the page. The author decides when to call the prompt, which arguments to supply and what to do with the result.
+Suppose the page has a **Check my explanation** button. The author wants one sentence of feedback under the exercise. The click handler can call `await teachpad.runPrompt("review_draft", { explanation, activityId })` and display the returned text in the page. The author decides when to call the prompt, which arguments to supply and what to do with the result.
 
 The proposed endpoint is a request and reply over the lesson WebSocket. Here is the request behind that TypeScript call.
 
@@ -233,18 +119,18 @@ The proposed endpoint is a request and reply over the lesson WebSocket. Here is 
 {
   "type": "prompt.run",
   "requestId": "r17",
-  "prompt": "explain_slope",
-  "args": { "explanation": "The curve is below zero.", "graphId": "G15" }
+  "prompt": "review_draft",
+  "args": { "explanation": "My draft.", "activityId": "G15" }
 }
 ```
 
-The Host resolves the name against the active lesson's declared prompts, checks the arguments and starts a bounded Runvil run of `slope/feedback.md`. Only the arguments and resources authorized for this run are available to it. The Host keeps the model credentials and controls the tools. The page cannot submit arbitrary prompt source or a path on the student's machine.
+The Host resolves the name against the active lesson's declared prompts, checks the arguments and starts a bounded Runvil run of `prompts/feedback.md`. Only the arguments and resources authorized for this run are available to it. The Host keeps the model credentials and controls the tools. The page cannot submit arbitrary prompt source or a path on the student's machine.
 
 ```json
 {
   "type": "prompt.result",
   "requestId": "r17",
-  "text": "As you move to the right, is the curve rising or falling?"
+  "text": "Which observation supports your conclusion?"
 }
 ```
 
@@ -256,10 +142,6 @@ This endpoint is general. A lesson could use it to critique a draft, classify a 
 
 A gate is a good fit for a short, structured Runvil pipeline. The lesson author supplies a Markdown prompt. A reference kit can turn a plain rubric into a complete prompt, while a specialist kit can write the Runvil prompt directly. Both can use the same inputs and result format.
 
-For example, the author's instructions in `slope/gate.md` might read as follows.
-
-> Check whether the student distinguishes the height of the curve from its slope. Look for a correct explanation on a graph the student has not seen before, without a hint on that graph. A correct selection alone is insufficient. A corrected explanation after a hint shows progress. Ask for one new graph if independent evidence is still missing. Cite the work that supports your decision.
-
 TeachPad starts a separate run through the Runvil Harness with the author's prompt, the progress file and access to the snapshot's artifacts. The prompt can read the evidence, call a model, compare criteria and return a verdict. For an objective exercise it can decide directly from the reported results. The author chooses the method. TeachPad need not embed a universal number of correct answers, a fixed help ladder or a rule for judging essays.
 
 Runvil's [section-local tools](https://github.com/cppalliance/runvil-core/blob/master/docs/engine/tools.md) let the prompt define an ad hoc tool and require an accepted call to finish a model loop. A tool such as `submit_decision` could collect the verdict, evidence references and a short explanation. The prompt returns the result as JSON text. The tool has no power to unlock a page.
@@ -268,8 +150,8 @@ Runvil's [section-local tools](https://github.com/cppalliance/runvil-core/blob/m
 {
   "decision": "more_evidence",
   "evidence": ["Q12", "E13", "H14", "G15", "E16"],
-  "reason": "The student explained the slope correctly after a hint.",
-  "next": "Ask for an unaided explanation on a new graph."
+  "reason": "The student explained the idea correctly after a hint.",
+  "next": "Ask for an unaided explanation on a fresh task."
 }
 ```
 
@@ -285,13 +167,13 @@ TeachPad checks that the result belongs to the current student, lesson revision,
 
 If the student submits a new explanation while the evaluator is reading the old one, the old decision belongs to the old snapshot. Evaluate the updated work before advancing. On resume, use the recorded decision for unchanged evidence. Repeated clicks should never give the student a succession of fresh guesses from a model.
 
-For the calculus student, the next two entries are a new graph and an unaided explanation. The second evaluation can cite those entries and pass the student. A future lesson can check whether the skill lasted. Passing today's gate and retaining the skill a week later are separate observations.
+Passing today's gate and retaining the skill a week later are separate observations.
 
 ## Learning from completed runs
 
 Make it possible to export a transcript with its supporting artifacts and upload it for analysis. Keep that choice separate from taking the lesson. Let the student or organization review what will leave the device, remove identifying material and choose whether to include raw work. An essay or source file can identify someone even after their name has been removed.
 
-An author studying the calculus lesson should be able to ask which distractors predicted the height misconception, which hints helped, how often the gate disagreed with expert review and whether students later explained a fresh graph unaided. Compare runs by lesson revision, exercise variant, assistance and evaluator version. A rise in pass rates could come from an easier question or a more permissive prompt.
+An author should be able to ask which distractors predicted later difficulties, which hints helped, how often the gate disagreed with expert review and whether students later completed a fresh task unaided. Compare runs by lesson revision, exercise variant, assistance and evaluator version. A rise in pass rates could come from an easier question or a more permissive prompt.
 
 The [adaptive learning research](adaptive-learning-research.md#appendix-b-what-to-log-in-the-run-record-from-the-first-session-and-what-to-measure-from-it) suggests useful measures for the first authoring kit. Its proposed check banks, delayed checks and rules for struggling students can ship as reusable policies. Other domains can experiment with their own. Evaluate model-based gates against examples marked by people, including borderline cases and students who reached the right answer for the wrong reason.
 
@@ -308,7 +190,7 @@ Publish the interface, sample packs and compatibility tests alongside the refere
 
 ## Boundaries to settle before implementation
 
-The [current app](../ARCHITECTURE.md) uses a fixed set of page commands and holds quiz keys in Rust. The [vision](../vision.md) describes one Runvil tutor prompt that controls progression. This proposal changes both arrangements. It keeps the student record, host controls and gate enforcement in TeachPad, moves subject-specific interactions and scoring into the lesson, and separates the live tutor from the evaluator. Adopting it would require updating those contracts and the repository's standing rules.
+The [current app](../ARCHITECTURE.md) supports both packaged websites with their own scoring and a local script renderer with host-scored quizzes. The [original vision](../vision.md) describes a single tutor prompt. This proposal keeps the student record, host controls and gate enforcement in TeachPad and separates the live tutor from the evaluator.
 
 Three early design tests would tell us whether the proposed boundary works.
 

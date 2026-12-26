@@ -1,45 +1,37 @@
 # Build a lesson plan
 
-Start with [Sharing oranges](../samples/sharing-oranges.json). The student works out how to share 12 oranges among four friends, checks a choice, then explains the reasoning on a second page. The first page works offline. Written feedback on the second page requires the [live tutor](using-teachpad.md#connect-the-tutor).
+Create a directory under `lessons/` in [TeachPad Lessons](https://github.com/cppalliance/teachpad-lessons). Keep all content, images, tutor guidance and source files there. Run `npm ci`, `npm run build` and `npm test` in that repository. Preview the resulting archive with `teachpad.exe path/to/preview.teachpad`.
 
-**This build reads a UTF-8 JSON script.** The ZIP format with a custom website, TypeScript, embedded prompts and adaptive gates is a [design proposal](../design/lesson-plans.md). You can use any authoring tool that produces the JSON described here.
+## Package a website
 
-## Write and run a first lesson
+The [authoring guide](https://github.com/cppalliance/teachpad-lessons#add-a-lesson) explains the card metadata, preview and publication workflow. Put the manifest at the ZIP root. Use format 1 and set the title, HTML entry under `web/` and plan path. Each milestone has a title, objective and optional UTF-8 tutor guide. Keep filenames to letters A–Z, digits, dots, underscores and hyphens. Separate folders with forward slashes. Keep the ZIP and its expanded contents within 64 MiB and 1,024 entries. Each metadata or guide file must fit in 64 KiB. The combined teaching context must fit in 32 KiB.
 
-Save the following as `my-lesson.json` in the repository root. The top level is an array. Each object performs one step.
+Bundle TypeScript ahead of time. Use external classic scripts, stylesheets and relative image URLs. The lesson runs in a sandbox without direct network calls, same-origin privileges or host storage. Keep scoring in the lesson. The tutor gets objectives and notes. The [pack methodology](https://github.com/cppalliance/teachpad-lessons/blob/master/design/lesson-pack-methodology.md) describes planned extensions.
 
-```json
-[
-  { "tool": "new_page", "args": { "section_title": "Sharing oranges" } },
-  { "tool": "exposition", "args": {
-    "markdown": "Four friends share **12 oranges** equally. Give each friend one orange per round until the basket is empty."
-  } },
-  { "assistant": "Try the question first. Ask me for a hint if you get stuck." },
-  { "suggestions": ["What is one round?", "Can you give me a hint?"] },
-  { "tool": "pop_quiz", "args": {
-    "question": "How many oranges does each friend get?",
-    "options": [
-      { "text": "4", "correct": false, "feedback": "Four counts the friends. How many rounds can they finish?" },
-      { "text": "3", "correct": true, "feedback": "Three rounds use all 12 oranges." }
-    ]
-  } },
-  { "tool": "continue_button", "args": { "label": "Check the reasoning" } },
-  { "wait": "continue" },
-  { "tool": "new_page", "args": { "section_title": "Check the reasoning" } },
-  { "suggestions": [] },
-  { "tool": "exposition", "args": { "markdown": "Each of the four friends has three oranges. Multiply to check that all 12 are accounted for." } },
-  { "tool": "short_answer", "args": { "question": "Why does 4 × 3 = 12 check the result of 12 ÷ 4?" } }
-]
+The host sends `{type:"teachpad:start", checkpoint:"…"}` on frame load with a transferred MessagePort. Check that the sender is the parent. Use the port for these two operations.
+
+```ts
+port.onmessage = ({data}) => {
+  if (data === "previous") reviewPreviousStop();
+  if (data === "next" && solved) advance();
+};
+port.postMessage({previous: true, next: solved, place: "Section 2", checkpoint: saveProgress()});
 ```
 
-After [setting up TeachPad](using-teachpad.md#start-a-session), choose one of these commands from the repository root.
+Send the four fields together on startup and after each action. The two booleans enable TeachPad's buttons. Keep the place label within 160 characters and the checkpoint string within 65,536. An empty checkpoint starts a new run. Restore only your own state. The checkpoint lasts for this tab when session storage is available.
+
+## Publish to Home
+
+On a push to `master` in the lessons repository, Actions builds and tests each website, uploads its archive and JPEG cover, then replaces `manifest.json` on the [catalog release](https://github.com/cppalliance/teachpad-lessons/releases/tag/catalog). The catalog lists the title, stable ID, author, summary, level, estimated minutes, type style, accent color, cover and archive names, UTC change date, archive size, SHA-1 and SHA-256 archive digests and SHA-256 cover digest. The ID and title inside the ZIP must match the listing. TeachPad syncs these files on Home. During development, use `teachpad.exe --lessons dist` after building in the lessons repository. No app build is required for a lesson change.
+
+## Preview a local JSON script
+
+For the built-in renderer, save a UTF-8 JSON array of steps. Start with a [sample script](https://github.com/cppalliance/teachpad-lessons/tree/master/examples/scripts). Scripts are local previews. Home lists packaged websites.
 
 ```sh
 cargo run -p teachpad-desktop -- my-lesson.json
 cargo run -p teachpad-server --example serve -- --script my-lesson.json --fast
 ```
-
-For the browser demo, open the address printed in the terminal. Pick **4** to see the hint, then **3** to solve the quiz. Press **Next** to open **Check the reasoning**. You should see a new page, a written question and no suggestion chips. Edit the file and restart the process to try a change.
 
 ## Decide what happens on each page
 
@@ -70,26 +62,13 @@ These steps belong to the script player. The HTTP command route accepts only `to
 
 | Step | Effect |
 | --- | --- |
-| `{"assistant":"Try drawing four circles."}` | Display a prepared tutor line. |
+| `{"assistant":"Try again."}` | Display a prepared tutor line. |
 | `{"notice":"Part two is open."}` | Display a notice in chat. |
 | `{"suggestions":["Show me an example"]}` | Replace the suggestions. Use an empty list to clear them. |
-| `{"student":"Why four?"}` | Display a scripted student message without calling Gemini. |
+| `{"student":"Can you help?"}` | Display a scripted student message without calling Gemini. |
 | `{"wait":"continue"}` | Pause until the student presses the page button. |
 
-For a walkthrough, give a quiz a unique `as` name, then use `@name` to refer to it in later steps. This keeps the example working when another block is inserted above it. Here is a complete scripted attempt.
-
-```json
-[
-  { "tool": "new_page", "args": { "section_title": "Worked example" } },
-  { "tool": "short_answer", "as": "share", "args": { "question": "What is 12 ÷ 4?" } },
-  { "answer": { "quiz": "@share", "text": "3" } },
-  { "tool": "quiz_result", "args": {
-    "quiz": "@share", "verdict": "correct", "feedback": "Yes. Four groups of three make twelve."
-  } }
-]
-```
-
-For a named choice quiz, use `{"answer":{"quiz":"@fruit","picks":[1]}}` to select the second option. Indexes start at zero. The player applies scripted answers locally. Omit scripted answers when students should answer for themselves.
+For a walkthrough, give a quiz a unique `as` name, then use `@name` to refer to it in later steps. For a named choice quiz, use `{"answer":{"quiz":"@example","picks":[1]}}` to select the second option. Indexes start at zero. The player applies scripted answers locally. Omit scripted answers when students should answer for themselves.
 
 ## Check your work
 
@@ -97,11 +76,9 @@ For a named choice quiz, use `{"answer":{"quiz":"@fruit","picks":[1]}}` to selec
 2. Exercise each Next button and try both wrong and right answers. Steps before a failed command may already have changed the page. Fix the file and launch a fresh session.
 3. Run once at normal speed. Check that the tutor can answer a question at a pause and that the final page makes sense without another button.
 
-For more examples, see [the built-in straw poll](../samples/straw-poll.json) and [the component showcase](../samples/contact-sheet.json).
+## Add actions from the host SPA
 
-## Add actions from the lesson SPA
-
-The application owns the bottom row and the **Previous** and **Next** buttons. In the running SPA, TypeScript can supply up to two actions on the left. Try this in the browser console after the first page appears.
+The application owns the bottom row and the **Previous** and **Next** buttons. In the host page outside the sandbox, TypeScript can supply up to two actions on the left. Try this in the browser console after the first page appears.
 
 ```js
 window.teachpad.setLessonActions([

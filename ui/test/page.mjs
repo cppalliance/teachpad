@@ -1,7 +1,7 @@
 // The textbook side, drawn from frames and compared with the page design.
 import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
-import { boot, sampleFrames, studentFrames } from "./helpers/boot.mjs";
+import { boot, studentFrames } from "./helpers/boot.mjs";
 import {
   chatFrame,
   designDocument,
@@ -15,6 +15,120 @@ import { skeleton } from "./helpers/skeleton.mjs";
 const DESIGN = "page-contact-sheet.html";
 // A paragraph of running text, as opposed to the chapter line over the title.
 const TEXT = "p:not([class])";
+
+/** One frame for the page design, independent of any script or lesson. */
+function designPage() {
+  return pageFrame(1, 1, {
+    chapter_number: 3,
+    chapter_title: "Chapter title",
+    section_number: "3.2",
+    section_title: "Section title",
+    footnotes: ["A footnote."],
+    blocks: [
+      exposition(
+        "b1",
+        [
+          "A paragraph of running text.",
+          "Use *emphasis* or `code`.[^1] See the [reference](https://example.org/).",
+          "| Name | Total |\n| --- | --- |\n| First | 9 |",
+          "### Subheading",
+          "1. First step\n2. Second step",
+          "- *Term:* A definition.\n- *Example:* A short illustration.",
+          "> A quotation.",
+        ].join("\n\n"),
+      ),
+      {
+        id: "b2",
+        kind: "bar_chart",
+        figure: "3.1",
+        caption: "Totals",
+        bars: [
+          { label: "A", value: 10, tone: "accent" },
+          { label: "B", value: 8, tone: "accent" },
+          { label: "C", value: 2, tone: "neutral" },
+          { label: "D", value: 1, tone: "negative" },
+          { label: "E", value: 0, tone: "negative" },
+        ],
+      },
+      {
+        id: "b3",
+        kind: "tree_diagram",
+        figure: "3.2",
+        caption: "Groups",
+        rows: [["Root"], ["Left", "Right"], ["One", "Two", "Three"]],
+        edges: [
+          { from: "Root", to: "Left" },
+          { from: "Root", to: "Right" },
+          { from: "Left", to: "One" },
+          { from: "Left", to: "Two" },
+          { from: "Right", to: "Two" },
+          { from: "Right", to: "Three" },
+        ],
+      },
+      {
+        id: "b4",
+        kind: "timeline",
+        stops: [
+          { label: "Start", note: "0 min" },
+          { label: "Middle", note: "5 min" },
+          { label: "End", note: "10 min" },
+        ],
+      },
+      exposition("b5", '### Code\n\n```cpp\n// example\nreturn "hello";\n```'),
+      {
+        id: "b6",
+        kind: "callout",
+        variant: "tip",
+        title: "Quick tip",
+        markdown: "Check your work before moving on.",
+      },
+      {
+        id: "b7",
+        kind: "callout",
+        variant: "key_idea",
+        markdown: "*Try it yourself.*",
+      },
+      {
+        id: "b8",
+        kind: "callout",
+        variant: "remember",
+        markdown: "Look at `x`.",
+      },
+      {
+        id: "b9",
+        kind: "callout",
+        variant: "tailored_for_you",
+        markdown: "Try the second example.",
+      },
+      { id: "b10", kind: "callout", variant: "hint", markdown: "Change `x`." },
+      {
+        id: "b11",
+        kind: "callout",
+        variant: "milestone",
+        number: 2,
+        markdown: "Finish this essay to unlock Section 2.2.",
+      },
+      {
+        id: "b12",
+        kind: "success",
+        text: "Nice work. The next page goes deeper.",
+      },
+      {
+        id: "b13",
+        kind: "progress",
+        done: 8,
+        total: 12,
+        label: "Milestone 8 of 12 - 4 of 5 quizzes passed",
+      },
+      {
+        id: "b14",
+        kind: "callout",
+        variant: "section_complete",
+        markdown: "Section 1.3 is done. 3 of 4 steps finished.",
+      },
+    ],
+  });
+}
 
 /** The parts of a page that the page step draws: everything but quizzes. */
 function withoutQuizzes(article) {
@@ -39,9 +153,9 @@ describe("the page", () => {
     return app.document.querySelector(".scroller:not([hidden]) article.page");
   }
 
-  it("draws the contact-sheet sample as the design file has it, quizzes aside", async () => {
+  it("draws the non-quiz blocks as the design file has them", async () => {
     const design = await designDocument(DESIGN);
-    const article = await draw(...(await sampleFrames()));
+    const article = await draw(designPage());
 
     const drawn = withoutQuizzes(article);
     const designed = withoutQuizzes(design.querySelector("article.page"));
@@ -50,10 +164,6 @@ describe("the page", () => {
       assert.equal(skeleton(drawn[index]), skeleton(element));
     }
     assert.deepEqual(app.warnings, []);
-  });
-
-  it("follows the HTML rules with the whole sample drawn", async () => {
-    await draw(...(await sampleFrames()));
     assert.deepEqual(findHtmlProblems(app.document), []);
   });
 
@@ -225,7 +335,7 @@ describe("the page", () => {
     it("expose one h1, large where a chapter opens and hidden from view after", async () => {
       const chapter = {
         chapter_number: 3,
-        chapter_title: "Chairing a WG21 Room",
+        chapter_title: "Chapter title",
       };
       await draw(
         pageFrame(1, 1, { ...chapter, chapter_opener: true }),
@@ -239,10 +349,7 @@ describe("the page", () => {
         second.querySelector("h1").className,
         "chapter-title visually-hidden",
       );
-      assert.equal(
-        second.querySelector("h1").textContent,
-        "Chairing a WG21 Room",
-      );
+      assert.equal(second.querySelector("h1").textContent, "Chapter title");
       assert.equal(second.querySelector(".chapter-num").hidden, true);
       assert.deepEqual(findHtmlProblems(app.document), []);
     });
@@ -271,12 +378,12 @@ describe("the page", () => {
 
       const sectioned = await draw(
         pageFrame(1, 1, {
-          section_title: "Taking a Straw Poll",
+          section_title: "Section title",
           blocks: [exposition("b1", "### Deep first")],
         }),
       );
       assert.deepEqual(levels(sectioned), [
-        "H2 Taking a Straw Poll",
+        "H2 Section title",
         "H3 Deep first",
       ]);
     });

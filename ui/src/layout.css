@@ -16,4 +16,11 @@
   .app .viewport {
     height: 100%;
   }
+
+  .app .lesson-site {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border: 0;
+  }
 }

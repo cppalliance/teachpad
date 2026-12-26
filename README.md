@@ -4,18 +4,14 @@
 
 # TeachPad
 
-TeachPad shows a scripted lesson on the left and a live Gemini tutor on the right. The app is a Tauri 2 desktop window on an in-process Axum server, which delivers a TypeScript UI over loopback.
+Open TeachPad, choose a card in the **Lesson library** and select **Start lesson**. The lesson opens beside a live tutor. Choose **Home** to return to the library.
 
-![Design concept: a pop quiz on the textbook page, and the tutor confirming the answer in the chat](images/ui7-18-concepts-bottom-quiz-v2.jpg)
-
-![Design concept: a code sample and a progress box on the page, with the tutor chat beside it](images/ui7-19-errors-top-progress-v2.jpg)
-
-Concept renders from the design phase. The app follows the reference files in `design/`.
+The [TeachPad lessons repository](https://github.com/cppalliance/teachpad-lessons) publishes the catalog, lesson packs, artwork and authoring examples. The app ships independently. Both the Tauri desktop window and a browser use the same TypeScript UI served over loopback by Axum.
 
 ## Documentation
 
 - [Use TeachPad](docs/using-teachpad.md) in a desktop window or a browser.
-- [Build a lesson plan](docs/lesson-plans.md) and try it with the sample script.
+- [Build a lesson plan](docs/lesson-plans.md) and preview a local pack.
 - [SPA server routes](docs/routes.json) lists HTTP and WebSocket operations, payloads and retry rules in JSON for LLMs and other clients.
 
 ## Install
@@ -38,28 +34,30 @@ The installers are unsigned, so each system asks before it opens one:
 
 ## Run it
 
-The desktop app, from the source:
+To run from source, install the [toolchain](#toolchain), run `npm ci` once in `ui/` and return to the repository root. Choose one of these commands.
 
-```text
-cargo run -p teachpad-desktop
-```
+| Open | Command |
+| --- | --- |
+| Desktop library | `cargo run -p teachpad-desktop` |
+| Library in a browser | `cargo run -p teachpad-server --example serve` |
+| Local catalog in the desktop app | `cargo run -p teachpad-desktop -- --lessons ../teachpad-lessons/dist` |
+| Local catalog in a browser | `cargo run -p teachpad-server --example serve -- --lessons ../teachpad-lessons/dist` |
+| Local file in the desktop app | `cargo run -p teachpad-desktop -- path/to/lesson.teachpad` |
+| Local file in a browser | `cargo run -p teachpad-server --example serve -- --script path/to/lesson.teachpad` |
 
-It opens one window and plays the straw poll lesson. Pass a script as the first argument to play another one, such as `cargo run -p teachpad-desktop -- samples/contact-sheet.json`. It prints its loopback address, and a browser on that address shows the same lesson.
+For the browser, open the loopback URL printed in the terminal.
 
-In a browser alone, with the server and the demo in one process:
+**Public library.** At startup and on **Refresh**, TeachPad checks the [GitHub catalog](https://github.com/cppalliance/teachpad-lessons/releases/tag/catalog) and synchronizes every lesson to disk. The first run needs an internet connection and may take a while. TeachPad compares UTC update times and SHA-1 and SHA-256 hashes to identify changes. It verifies the archives before use. **Start lesson** opens the local copy.
 
-```text
-cargo run -p teachpad-server --example serve
-```
+If the public library is unavailable, TeachPad shows an offline indicator and uses the last verified local library. If no copy is available, reconnect and choose **Try again**. The live tutor still needs a connection.
 
-It prints the address to open and plays the straw poll lesson. Its options:
+**Local library.** Build the [lessons repository](https://github.com/cppalliance/teachpad-lessons#build-and-preview) and point `--lessons` at its `dist` folder. On Windows, for example, run `teachpad.exe --lessons "C:\work\teachpad-lessons\dist"`. The folder must contain `manifest.json`, the covers and the archives it lists. This mode reads the catalog and assets exclusively from that folder and makes no GitHub requests. After rebuilding the catalog, choose **Refresh**.
 
-- `--script <file>` plays another sample, such as `samples/contact-sheet.json`.
-- `--fast` plays the script with no waits between steps.
-- `--port <number>` asks for a fixed port.
-- `--ui <folder>` serves the UI files from a folder. Run `npm run watch` in `ui/` and pass `--ui ui/dist`, and a style edit shows on refresh.
+**Single file.** Pass a `.teachpad` or `.zip` archive directly, or use a JSON script. Leave archives zipped. A file argument and `--lessons` cannot be combined.
 
-A running app also takes one page command at a time, for trying a command by hand:
+The browser server accepts `--port <number>` for a fixed port and `--fast` to skip script pacing. For UI development, run `npm run watch` in `ui/` and pass `--ui ui/dist` to the server so refreshing picks up edits.
+
+To test the textbook renderer, start a local JSON script and send a page command to its server, replacing `<port>` with the printed port.
 
 ```text
 curl -X POST http://127.0.0.1:<port>/commands -H "content-type: application/json" -d "{\"tool\": \"success\", \"args\": {\"text\": \"Nice work.\"}}"
@@ -69,11 +67,11 @@ The command and socket routes accept browser requests from the page's own loopba
 
 ## Ask the tutor
 
-Open the straw poll lesson and ask “Why are there five columns?” Follow up with “Which two show support?” or use Regenerate for another explanation. You can ask questions while the lesson waits for Continue and after the last page.
+Open a lesson and ask “Can you give me a hint?” Include the part you are looking at. The tutor cannot see the contents of the lesson frame.
 
-TeachPad uses **Gemini 4 Hydrogen with low thinking**. It reads your configured Runvil Gemini credentials or `GEMINI_API_KEY` on the first live request. The lesson and multiple-choice feedback work offline. Live questions, regeneration and free-text grading send the latest page, chat history and the request to Gemini. Gemini can ask for earlier pages from this session.
+TeachPad uses **Gemini 4 Hydrogen with low thinking**. It reads your configured Runvil Gemini credentials or `GEMINI_API_KEY` on the first live request. Local page rendering and scripted multiple-choice feedback work offline. Live requests send Gemini the conversation and the available lesson context. A pack supplies its title and tutor notes. For a script the tutor sees the current textbook page and can ask for earlier pages in the session.
 
-If a reply fails, you can send the question again. If grading fails, follow the retry instruction in chat (for example, `retry b1`). The original submission stays in memory and a retry costs no extra quiz attempt. Each retry can make another provider request.
+If a reply fails, you can send the question again. If grading a scripted answer fails, follow the retry instruction in chat (for example, `retry b1`). The original submission stays in memory and a retry costs no extra quiz attempt. Each retry can make another provider request.
 
 To exercise the WebSocket and tutor together, run `cargo test --locked -p teachpad-server live_hydrogen_chat -- --ignored`. This uses your Gemini account for a synthetic lesson. The normal test suite uses a local provider fixture.
 
@@ -116,7 +114,7 @@ cargo deny check
 cargo audit
 ```
 
-`deny.toml` holds the allowed licenses and sources. CI runs all of these checks on every pull request and on `master`. It also runs the Nu HTML Checker on the two design files and on the app's page.
+`deny.toml` holds the allowed licenses and sources. CI runs all of these checks on every pull request and on `master`. It also runs the Nu HTML Checker on the design files and the app page.
 
 ## Build an installer
 
@@ -160,23 +158,15 @@ git push <remote> v0.2.0
 
 `.github/workflows/release.yml` then builds the installers again, checks each one on the runner that built it, starts each app to see the page in its window connect, and publishes them with `SHA256SUMS`. The section of `CHANGELOG.md` becomes the release notes. A tag that names another version than the workspace stops the run before anything is built. Only `cppalliance/teachpad` publishes: the same tag in a copy of the repository builds and checks the installers and stops there.
 
-## Sample scripts
-
-A sample script is a JSON list of steps: page commands, chat lines, scripted student answers and a wait for Continue. The doc comment on `Script` in `crates/teachpad-demo/src/script.rs` lists the shapes.
-
-`samples/contact-sheet.frames.json` is written from `samples/contact-sheet.json`, and a test fails when the two disagree. After a change to the sample or to the wire shapes, set the environment variable `TEACHPAD_UPDATE_FIXTURES` to `1`, run `cargo test -p teachpad-demo`, and review the diff of the file.
-
 ## Layout
 
-- `design/` - the two design reference files, `chat-panel.html` and `page-contact-sheet.html`. The app must match them. `adaptive-learning-research.md` is the research report on how to build the lesson-plan builder and the tutor, and `research/` holds the nine files of research notes behind it.
-- `images/` - the concept renders shown at the top of this file and in `vision.md`.
+- `design/` - the design reference files for Home, the tutor and textbook pages. The app must match them. `adaptive-learning-research.md` is the research report on how to build the lesson-plan builder and the tutor, and `research/` holds the nine files of research notes behind it.
 - `crates/teachpad-session/` - the lesson model, the chat transcript and the session handle that a host drives.
-- `crates/teachpad-demo/` - the sample script player and Gemini tutor.
-- `crates/teachpad-server/` - the loopback server that delivers the UI and its socket.
+- `crates/teachpad-demo/` - the script player and Gemini tutor. The [script API](crates/teachpad-demo/src/script.rs) describes each JSON step.
+- `crates/teachpad-server/` - the loopback server for the library, lesson archives, UI and sockets.
 - `crates/teachpad-desktop/` - the Tauri app. Its binary is named `teachpad`.
 - `crates/teachpad-installer/` - the build tool behind `cargo installer`. It makes the installers for Windows, macOS and Linux.
 - `ui/` - the TypeScript UI, bundled by esbuild.
-- `samples/` - sample scripts, as JSON. `straw-poll.json` is the lesson the app plays by default. `contact-sheet.json` draws every element of the two design files on one page, and `contact-sheet.frames.json` holds the frames the app sends for it.
 - `.github/workflows/` - `ci.yml` runs the checks on every pull request and on `master`. `release.yml` builds and checks the installers, and publishes them when a `vX.Y.Z` tag is pushed.
 - `.github/installers/` - the launch check of the release run: it starts an installed app and waits for the page in its window to connect.
 - `.githooks/` - the pre-commit and pre-push hooks. `CONTRIBUTING.md` says how to turn them on.

@@ -2,7 +2,8 @@
 // before any view sees them.
 import assert from "node:assert/strict";
 import { afterEach, describe, it, mock } from "node:test";
-import { boot, sampleFrames } from "./helpers/boot.mjs";
+import { boot } from "./helpers/boot.mjs";
+import { chatFrame, pageFrame } from "./helpers/frames.mjs";
 import { findHtmlProblems } from "./helpers/html-rules.mjs";
 
 describe("the app shell", () => {
@@ -28,6 +29,65 @@ describe("the app shell", () => {
     );
   });
 
+  it("keeps the packed lesson isolated and the tutor alongside it", async () => {
+    app = await boot({ lesson: true });
+    const frame = app.document.querySelector("main.textbook iframe");
+    assert.equal(
+      frame.getAttribute("sandbox"),
+      "allow-scripts allow-downloads",
+    );
+    assert.equal(frame.getAttribute("src"), "/lesson");
+    const home = app.document.querySelector(".page-end a");
+    assert.equal(home.getAttribute("href"), "/home");
+    assert.equal(home.textContent, "Home");
+    assert.ok(app.document.querySelector("aside.tutor.panel"));
+    app.deliver(pageFrame(1, 1));
+    assert.equal(app.document.querySelector("main.textbook iframe"), frame);
+    assert.equal(app.document.querySelector("main.textbook pre"), null);
+    let port;
+    frame.contentWindow.postMessage = (start, origin, ports) => {
+      assert.equal(start.type, "teachpad:start");
+      [port] = ports;
+    };
+    frame.dispatchEvent(new app.window.Event("load"));
+    try {
+      const next = app.document.querySelector("nav .continue");
+      assert.ok(next.disabled);
+      const enabled = new Promise((resolve) => {
+        const observer = new app.window.MutationObserver(() => {
+          observer.disconnect();
+          resolve();
+        });
+        observer.observe(next, { attributeFilter: ["disabled"] });
+      });
+      port.postMessage(
+        {
+          previous: false,
+          next: true,
+          place: "Current section",
+          checkpoint: "1.0",
+        },
+        [],
+      );
+      await enabled;
+      assert.equal(
+        app.window.sessionStorage.getItem("teachpad:checkpoint"),
+        "1.0",
+      );
+      assert.ok(!next.disabled);
+      const signal = new Promise((resolve) => {
+        port.addEventListener("message", (event) => resolve(event.data), {
+          once: true,
+        });
+        port.start();
+      });
+      next.click();
+      assert.equal(await signal, "next");
+    } finally {
+      port.close();
+    }
+  });
+
   it("follows the HTML rules before its first page arrives", async () => {
     app = await boot();
     assert.deepEqual(findHtmlProblems(app.document), []);
@@ -35,14 +95,10 @@ describe("the app shell", () => {
     assert.equal(app.document.querySelector("h1").textContent, "TeachPad");
   });
 
-  it("takes every frame of the contact-sheet sample", async () => {
+  it("accepts a page and a chat frame", async () => {
     app = await boot();
-    const frames = await sampleFrames();
-    assert.ok(frames.length >= 2);
-
-    for (const frame of frames) {
-      app.deliver(frame);
-    }
+    app.deliver(pageFrame(1, 1));
+    app.deliver(chatFrame());
 
     assert.deepEqual(app.warnings, []);
     assert.deepEqual(findHtmlProblems(app.document), []);
@@ -50,8 +106,7 @@ describe("the app shell", () => {
 
   it("drops a frame that fails its schema, with one warning that names the field", async () => {
     app = await boot();
-    const [page] = await sampleFrames();
-    const { page_count: _, ...withoutCount } = page;
+    const { page_count: _, ...withoutCount } = pageFrame(1, 1);
     const wrongState = {
       type: "chat",
       state: "asleep",
@@ -85,7 +140,6 @@ describe("the app shell", () => {
 
   it("stops flapping and offers a manual retry without sending or losing the draft", async () => {
     app = await boot();
-    const frames = await sampleFrames();
     mock.timers.enable({ apis: ["setTimeout"] });
     mock.method(Math, "random", () => 0);
     const draft = app.document.querySelector("#draft");
@@ -106,7 +160,7 @@ describe("the app shell", () => {
     assert.equal(app.sockets.length, count);
     app.document.querySelector('[role="status"] button').click();
     assert.equal(app.sockets.length, count + 1);
-    app.deliver(frames.at(-1));
+    app.deliver(chatFrame());
     assert.equal(app.document.querySelector('.chips[role="status"]'), null);
     assert.equal(draft.value, "Unsent");
     assert.deepEqual(app.socket.sent, []);
@@ -116,7 +170,6 @@ describe("the app shell", () => {
     app = await boot();
     mock.method(Math, "random", () => 0.9999);
     mock.timers.enable({ apis: ["setTimeout"] });
-    const frames = await sampleFrames();
 
     app.socket.drop();
     mock.timers.tick(249);
@@ -131,7 +184,7 @@ describe("the app shell", () => {
     mock.timers.tick(1);
     assert.equal(app.sockets.length, 3);
 
-    app.deliver(frames.at(-1));
+    app.deliver(chatFrame());
     app.socket.drop();
     mock.timers.tick(250);
     assert.equal(app.sockets.length, 4);

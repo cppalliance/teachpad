@@ -164,12 +164,12 @@ pub(crate) struct NewPage {
     /// The number of the chapter this page belongs to, such as 3. Leave it
     /// out to stay in the chapter of the previous page.
     pub(crate) chapter_number: Option<u32>,
-    /// The title of the chapter, such as "Chairing a WG21 Room". Leave it out
+    /// The title of the chapter, such as "Chapter title". Leave it out
     /// to stay in the chapter of the previous page.
     pub(crate) chapter_title: Option<String>,
     /// The number of the section, as text, such as "3.2".
     pub(crate) section_number: Option<String>,
-    /// The title of the section, such as "Taking a Straw Poll". It becomes
+    /// The title of the section, such as "Section title". It becomes
     /// the heading at the top of the page.
     pub(crate) section_title: Option<String>,
 }
@@ -198,7 +198,7 @@ pub(crate) struct Footnote {
     pub(crate) markdown: String,
 }
 
-/// Adds a bar chart as a numbered figure, such as the result of a poll.
+/// Adds a bar chart as a numbered figure, such as a set of totals.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct BarChart {
@@ -212,7 +212,7 @@ pub(crate) struct BarChart {
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Bar {
-    /// The label under the bar, such as "SF".
+    /// The label under the bar, such as "A".
     pub(crate) label: String,
     /// The height of the bar: a number of zero or more.
     pub(crate) value: f64,
@@ -274,7 +274,7 @@ pub(crate) struct Stop {
 pub(crate) struct Tip {
     /// The tip, in markdown.
     pub(crate) markdown: String,
-    /// The title of the box, such as "Chair's Tip". Leave it out for "Tip".
+    /// The title of the box, such as "Quick tip". Leave it out for "Tip".
     pub(crate) title: Option<String>,
 }
 
@@ -475,13 +475,13 @@ mod tests {
         let calls = [
             (
                 "new_page",
-                json!({ "chapter_number": 3, "section_title": "Polls" }),
+                json!({ "chapter_number": 3, "section_title": "Overview" }),
             ),
             ("exposition", json!({ "markdown": "Text." })),
             ("footnote", json!({ "markdown": "A note." })),
             (
                 "bar_chart",
-                json!({ "caption": "A poll", "bars": [{ "label": "SF", "value": 10, "tone": "accent" }] }),
+                json!({ "caption": "Totals", "bars": [{ "label": "A", "value": 10, "tone": "accent" }] }),
             ),
             (
                 "tree_diagram",
@@ -493,7 +493,7 @@ mod tests {
             ),
             (
                 "tip",
-                json!({ "markdown": "Watch the clock.", "title": "Chair's Tip" }),
+                json!({ "markdown": "Watch the clock.", "title": "Quick tip" }),
             ),
             ("key_idea", json!({ "markdown": "One idea." })),
             ("remember", json!({ "markdown": "One fact." })),
@@ -565,7 +565,7 @@ mod tests {
 
     #[test]
     fn a_missing_field_is_refused() {
-        let refusal = refusal_of("tip", &json!({ "title": "Chair's Tip" }));
+        let refusal = refusal_of("tip", &json!({ "title": "Quick tip" }));
         let Refusal::InvalidArgs { field, source, .. } = refusal else {
             panic!("expected invalid arguments");
         };
@@ -592,7 +592,7 @@ mod tests {
     #[test]
     fn a_wrong_value_deep_in_a_list_names_the_list() {
         let args =
-            json!({ "caption": "A poll", "bars": [{ "label": "SF", "value": 1, "tone": "blue" }] });
+            json!({ "caption": "Totals", "bars": [{ "label": "A", "value": 1, "tone": "blue" }] });
         let Refusal::InvalidArgs { field, .. } = refusal_of("bar_chart", &args) else {
             panic!("expected invalid arguments");
         };

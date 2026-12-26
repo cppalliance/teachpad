@@ -25,9 +25,12 @@ mod commands;
 mod cross_site;
 mod csp;
 mod error;
+mod library;
+mod pack;
 mod serve;
 mod socket;
 mod speech;
 
 pub use crate::error::BindError;
+pub use crate::pack::LessonPack;
 pub use crate::serve::{Options, bind, serve};

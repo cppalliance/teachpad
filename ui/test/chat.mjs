@@ -64,10 +64,8 @@ describe("the chat panel", () => {
       chatFrame({
         entries: [
           tutor("Read this section, then try the quiz."),
-          student(
-            "Do I restate the question before or after closing the queue?",
-          ),
-          tutor("After. Close the queue, restate the question, then poll."),
+          student("Can I get a hint before I try again?"),
+          tutor("Yes. Tell me which part feels tricky."),
         ],
         suggestions: ["Take the quiz", "Explain this page", "Show an example"],
       }),
@@ -87,12 +85,10 @@ describe("the chat panel", () => {
         entries: [
           tutor("Nice work on the quiz."),
           tutor("Ready for section 3.3 when you are."),
-          student("Can I combine restating and polling in one step?"),
-          tutor(
-            "`std::move` only casts to an rvalue reference.\n\nThe move happens when a move constructor or move assignment runs.",
-          ),
+          student("Can you explain the example?"),
+          tutor("`x` stands for the input.\n\nWhat happens if you change it?"),
           student("Thanks."),
-          tutor("After. Close the queue, restate the question, then poll."),
+          tutor("Yes. Tell me which part feels tricky."),
         ],
       }),
     );
@@ -155,7 +151,7 @@ describe("the chat panel", () => {
 
   it("shows the typing dots and locks the composer while the tutor replies", async () => {
     const design = await designDocument(DESIGN);
-    const entries = [student("Why close the queue first?")];
+    const entries = [student("Can I try again?")];
     const panel = await draw(chatFrame({ state: "working", entries }));
     const typing = panel.querySelector(".messages").lastElementChild;
 
@@ -291,7 +287,7 @@ describe("the chat panel", () => {
 
       assert.equal(skeleton(composer), look(".composer (empty, send dimmed)"));
 
-      type(field, "Why close the queue first?");
+      type(field, "Can I try again?");
       assert.equal(skeleton(composer), look(".composer (typing, send ready)"));
 
       type(field, "");
@@ -301,8 +297,8 @@ describe("the chat panel", () => {
       mic.event({
         type: "hypothesis",
         revision: 1,
-        stable: "Why close ",
-        tentative: "the queue first",
+        stable: "Can I ",
+        tentative: "try again please",
       });
       assert.equal(
         app.document.querySelector(".tutor-status").dataset.state,
@@ -605,7 +601,7 @@ describe("the chat panel", () => {
   });
 
   describe("the icon row", () => {
-    const REPLY = "After. Close the queue, restate the question, then poll.";
+    const REPLY = "Yes. Tell me which part feels tricky.";
 
     it("sends the fixture's frame on Regenerate", async () => {
       const fixture = await studentFrames();

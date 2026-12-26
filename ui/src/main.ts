@@ -1,10 +1,12 @@
-// The entry point: it builds the two panes, then opens the socket. This is
-// the one file that knows both sides.
+// Only a player needs a socket. Library browsing stays independent of chat.
 import "./tokens.css";
 import "./layout.css";
 import { ChatView } from "./chat/chat-view";
+import { showLibrary } from "./home/library";
 import { LessonBar } from "./lesson-bar";
 import { PageView } from "./page/page-view";
+import { Website } from "./page/website";
+import type { ShowPlace } from "./page/page-view";
 import type { SendFrame } from "./protocol";
 import { Socket, socketUrl } from "./socket";
 
@@ -13,6 +15,11 @@ function start(): void {
   const chatPane = document.querySelector<HTMLElement>("aside.tutor");
   if (pagePane === null || chatPane === null) {
     throw new Error("index.html is missing the page pane or the chat pane");
+  }
+  if (document.querySelector('meta[name="teachpad-home"]')) {
+    chatPane.remove();
+    showLibrary(pagePane);
+    return;
   }
   const send: SendFrame = (frame) => {
     socket.send(frame);
@@ -24,9 +31,12 @@ function start(): void {
   });
   const navigation = new LessonBar((direction) => page.navigate(direction));
   document.body.append(navigation.element, chat.status.element);
-  const page = new PageView(pagePane, send, navigation, (chapter, section) => {
+  const place: ShowPlace = (chapter, section) => {
     chat.setPlace(chapter, section);
-  });
+  };
+  const page = document.querySelector('meta[name="teachpad-lesson"]')
+    ? new Website(pagePane, navigation, place)
+    : new PageView(pagePane, send, navigation, place);
   const socket = new Socket(
     socketUrl(),
     (frame) => {

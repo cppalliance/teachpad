@@ -26,7 +26,9 @@ export class LessonBar {
 
   constructor(navigate: (direction: Direction) => void) {
     this.element.setAttribute("aria-label", wording.page.pages);
-    this.element.append(this.#actions, this.#previous, this.#next);
+    const home = el("a", "btn home-link", wording.page.home);
+    home.href = "/home";
+    this.element.append(home, this.#actions, this.#previous, this.#next);
     this.update(false, false);
     const signal = (direction: Direction): void => {
       const event = new window.CustomEvent("teachpad:navigate", {

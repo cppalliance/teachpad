@@ -172,7 +172,7 @@ impl Serialize for ChoiceQuiz {
 ///
 /// let answer = QuizAnswer::Text {
 ///     kind: ResponseKind::TryIt,
-///     text: "co_return x * 2;".to_owned(),
+///     text: "return x * 2;".to_owned(),
 /// };
 /// assert!(matches!(answer, QuizAnswer::Text { kind: ResponseKind::TryIt, .. }));
 /// ```

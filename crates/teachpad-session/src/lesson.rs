@@ -352,8 +352,8 @@ mod tests {
         ok(
             &mut lesson,
             "new_page",
-            json!({ "chapter_number": 3, "chapter_title": "Chairing a WG21 Room",
-                    "section_number": "3.2", "section_title": "Taking a Straw Poll" }),
+            json!({ "chapter_number": 3, "chapter_title": "Chapter title",
+                    "section_number": "3.2", "section_title": "Section title" }),
         );
         lesson
     }
@@ -365,60 +365,48 @@ mod tests {
     /// One valid call of each command that needs a page.
     fn calls_on_a_page() -> Vec<(&'static str, Value)> {
         vec![
-            (
-                "exposition",
-                json!({ "markdown": "The chair states the question clearly." }),
-            ),
-            (
-                "footnote",
-                json!({ "markdown": "Straw polls are non-binding." }),
-            ),
+            ("exposition", json!({ "markdown": "An opening paragraph." })),
+            ("footnote", json!({ "markdown": "A footnote." })),
             (
                 "bar_chart",
-                json!({ "caption": "A poll with consensus in favor", "bars": [
-                    { "label": "SF", "value": 10 },
-                    { "label": "N", "value": 2, "tone": "neutral" },
-                    { "label": "SA", "value": 0, "tone": "negative" },
+                json!({ "caption": "Totals", "bars": [
+                    { "label": "A", "value": 10 },
+                    { "label": "B", "value": 2, "tone": "neutral" },
+                    { "label": "C", "value": 0, "tone": "negative" },
                 ] }),
             ),
             (
                 "tree_diagram",
-                json!({ "caption": "Value categories",
-                        "rows": [["expression"], ["glvalue", "rvalue"]],
-                        "edges": [{ "from": "expression", "to": "glvalue" },
-                                  { "from": "expression", "to": "rvalue" }] }),
+                json!({ "caption": "Groups",
+                        "rows": [["Root"], ["Left", "Right"]],
+                        "edges": [{ "from": "Root", "to": "Left" },
+                                  { "from": "Root", "to": "Right" }] }),
             ),
             (
                 "timeline",
-                json!({ "stops": [{ "label": "Present", "note": "0 min" }, { "label": "Poll" }] }),
+                json!({ "stops": [{ "label": "Start", "note": "0 min" }, { "label": "End" }] }),
             ),
             (
                 "tip",
-                json!({ "markdown": "Keep your eye on the timebox.", "title": "Chair's Tip" }),
+                json!({ "markdown": "Check your work.", "title": "Quick tip" }),
             ),
-            ("key_idea", json!({ "markdown": "Arrive with a question." })),
-            (
-                "remember",
-                json!({ "markdown": "`std::move` is only a cast." }),
-            ),
+            ("key_idea", json!({ "markdown": "Check the examples." })),
+            ("remember", json!({ "markdown": "Read the value of `x`." })),
             (
                 "tailored_for_you",
                 json!({ "markdown": "Start with section 2." }),
             ),
-            (
-                "hint",
-                json!({ "markdown": "Think of `co_await` as a return." }),
-            ),
+            ("hint", json!({ "markdown": "Look at `x` again." })),
             (
                 "milestone",
                 json!({ "number": 2, "markdown": "Finish this essay." }),
             ),
             (
                 "pop_quiz",
-                json!({ "question": "What should the chair do first?", "options": [
-                    { "text": "Restate the question", "correct": true,
+                json!({ "question": "Which option?", "options": [
+                    { "text": "First option", "correct": true,
                       "feedback": "RIGHT-FEEDBACK" },
-                    { "text": "Count the room", "correct": false,
+                    { "text": "Second option", "correct": false,
                       "feedback": "WRONG-FEEDBACK" },
                 ] }),
             ),
@@ -429,7 +417,7 @@ mod tests {
             ),
             (
                 "try_it",
-                json!({ "task": "Double it.", "code": "co_return x + 1;", "language": "cpp" }),
+                json!({ "task": "Double it.", "code": "return x + 1;", "language": "cpp" }),
             ),
             (
                 "progress",
@@ -499,46 +487,46 @@ mod tests {
         let expected = json!([{
             "number": 1,
             "chapter_number": 3,
-            "chapter_title": "Chairing a WG21 Room",
+            "chapter_title": "Chapter title",
             "section_number": "3.2",
-            "section_title": "Taking a Straw Poll",
+            "section_title": "Section title",
             "chapter_opener": true,
             "blocks": [
                 { "id": "b1", "kind": "exposition",
-                  "markdown": "The chair states the question clearly." },
+                  "markdown": "An opening paragraph." },
                 { "id": "b2", "kind": "bar_chart", "figure": "3.1",
-                  "caption": "A poll with consensus in favor", "bars": [
-                    { "label": "SF", "value": 10.0, "tone": "accent" },
-                    { "label": "N", "value": 2.0, "tone": "neutral" },
-                    { "label": "SA", "value": 0.0, "tone": "negative" },
+                  "caption": "Totals", "bars": [
+                    { "label": "A", "value": 10.0, "tone": "accent" },
+                    { "label": "B", "value": 2.0, "tone": "neutral" },
+                    { "label": "C", "value": 0.0, "tone": "negative" },
                   ] },
                 { "id": "b3", "kind": "tree_diagram", "figure": "3.2",
-                  "caption": "Value categories",
-                  "rows": [["expression"], ["glvalue", "rvalue"]],
-                  "edges": [{ "from": "expression", "to": "glvalue" },
-                            { "from": "expression", "to": "rvalue" }] },
+                  "caption": "Groups",
+                  "rows": [["Root"], ["Left", "Right"]],
+                  "edges": [{ "from": "Root", "to": "Left" },
+                            { "from": "Root", "to": "Right" }] },
                 { "id": "b4", "kind": "timeline", "stops": [
-                    { "label": "Present", "note": "0 min" },
-                    { "label": "Poll", "note": "" },
+                    { "label": "Start", "note": "0 min" },
+                    { "label": "End", "note": "" },
                   ] },
-                { "id": "b5", "kind": "callout", "variant": "tip", "title": "Chair's Tip",
-                  "markdown": "Keep your eye on the timebox." },
+                { "id": "b5", "kind": "callout", "variant": "tip", "title": "Quick tip",
+                  "markdown": "Check your work." },
                 { "id": "b6", "kind": "callout", "variant": "key_idea",
-                  "markdown": "Arrive with a question." },
+                  "markdown": "Check the examples." },
                 { "id": "b7", "kind": "callout", "variant": "remember",
-                  "markdown": "`std::move` is only a cast." },
+                  "markdown": "Read the value of `x`." },
                 { "id": "b8", "kind": "callout", "variant": "tailored_for_you",
                   "markdown": "Start with section 2." },
                 { "id": "b9", "kind": "callout", "variant": "hint",
-                  "markdown": "Think of `co_await` as a return." },
+                  "markdown": "Look at `x` again." },
                 { "id": "b10", "kind": "callout", "variant": "milestone", "number": 2,
                   "markdown": "Finish this essay." },
                 { "id": "b11", "kind": "choice_quiz",
-                  "question": "What should the chair do first?", "multiple": false,
+                  "question": "Which option?", "multiple": false,
                   "status": "open", "attempts": 0, "missing": false,
                   "options": [
-                    { "text": "Restate the question", "state": "open", "checked": false },
-                    { "text": "Count the room", "state": "open", "checked": false },
+                    { "text": "First option", "state": "open", "checked": false },
+                    { "text": "Second option", "state": "open", "checked": false },
                   ],
                   "feedback": [] },
                 { "id": "b12", "kind": "response_quiz", "variant": "short_answer",
@@ -547,7 +535,7 @@ mod tests {
                   "question": "Describe a problem.", "words": 100,
                   "status": "open", "attempts": 0 },
                 { "id": "b14", "kind": "response_quiz", "variant": "try_it",
-                  "question": "Double it.", "code": "co_return x + 1;", "language": "cpp",
+                  "question": "Double it.", "code": "return x + 1;", "language": "cpp",
                   "status": "open", "attempts": 0 },
                 { "id": "b15", "kind": "progress", "done": 8, "total": 12,
                   "label": "Milestone 8 of 12" },
@@ -555,7 +543,7 @@ mod tests {
                   "markdown": "Section 1.3 is done." },
                 { "id": "b17", "kind": "success", "text": "Nice work." },
             ],
-            "footnotes": ["Straw polls are non-binding."],
+            "footnotes": ["A footnote."],
             "continue_label": "Continue to 3.3",
             "continue_pressed": false,
         }]);
@@ -618,7 +606,7 @@ mod tests {
         ok(
             &mut lesson,
             "new_page",
-            json!({ "section_number": "3.3", "section_title": "After the Poll" }),
+            json!({ "section_number": "3.3", "section_title": "Next section" }),
         );
         ok(
             &mut lesson,
@@ -627,8 +615,8 @@ mod tests {
         );
         let pages = wire(&lesson);
         assert_eq!(pages[1]["chapter_number"], json!(3));
-        assert_eq!(pages[1]["chapter_title"], json!("Chairing a WG21 Room"));
-        assert_eq!(pages[1]["section_title"], json!("After the Poll"));
+        assert_eq!(pages[1]["chapter_title"], json!("Chapter title"));
+        assert_eq!(pages[1]["section_title"], json!("Next section"));
         assert_eq!(pages[1]["chapter_opener"], json!(false));
         assert_eq!(pages[2]["chapter_title"], json!("Papers"));
         assert_eq!(pages[2]["chapter_opener"], json!(true));
@@ -638,7 +626,7 @@ mod tests {
 
     #[test]
     fn figures_are_numbered_by_chapter() {
-        let chart = json!({ "caption": "A poll", "bars": [{ "label": "SF", "value": 1 }] });
+        let chart = json!({ "caption": "Totals", "bars": [{ "label": "A", "value": 1 }] });
         let figures = |lesson: &Lesson| -> Vec<Value> {
             wire(lesson)
                 .as_array()
@@ -718,7 +706,7 @@ mod tests {
         let flawed = [
             ("exposition", json!({ "markdown": "  " })),
             ("footnote", json!({ "markdown": "" })),
-            ("bar_chart", json!({ "caption": "A poll", "bars": [] })),
+            ("bar_chart", json!({ "caption": "Totals", "bars": [] })),
             ("continue_button", json!({ "label": "" })),
             ("new_page", json!({ "section_title": " " })),
         ];
@@ -729,7 +717,7 @@ mod tests {
         assert_eq!(wire(&lesson), before);
 
         // The refused chart used up neither a block id nor a figure number.
-        let chart = json!({ "caption": "A poll", "bars": [{ "label": "SF", "value": 1 }] });
+        let chart = json!({ "caption": "Totals", "bars": [{ "label": "A", "value": 1 }] });
         let added = ok(&mut lesson, "bar_chart", chart);
         assert_eq!(
             added,
@@ -759,27 +747,27 @@ mod tests {
         ok(
             &mut lesson,
             "pop_quiz",
-            json!({ "question": "When is the file closed?", "options": [
-                { "text": "When main returns", "correct": false,
+            json!({ "question": "Which option?", "options": [
+                { "text": "Option one", "correct": false,
                   "feedback": "WRONG-FEEDBACK" },
-                { "text": "When the object leaves scope", "correct": true,
+                { "text": "Option two", "correct": true,
                   "feedback": "RIGHT-FEEDBACK" },
-                { "text": "When you call close", "correct": false },
+                { "text": "Option three", "correct": false },
             ] }),
         );
         ok(
             &mut lesson,
             "pop_quiz",
-            json!({ "question": "Which are columns?", "multiple": true, "options": [
-                { "text": "Strongly favor", "correct": true },
-                { "text": "Abstain", "correct": false },
-                { "text": "Neutral", "correct": true },
+            json!({ "question": "Which options apply?", "multiple": true, "options": [
+                { "text": "First", "correct": true },
+                { "text": "Other", "correct": false },
+                { "text": "Middle", "correct": true },
             ] }),
         );
         ok(
             &mut lesson,
             "short_answer",
-            json!({ "question": "What does `std::move` do?" }),
+            json!({ "question": "What does `x` represent?" }),
         );
         ok(&mut lesson, "exposition", json!({ "markdown": "Text." }));
         lesson
@@ -864,7 +852,7 @@ mod tests {
                     answer: QuizAnswer::Picks {
                         picks: vec![Pick {
                             letter: 'A',
-                            text: "When main returns".to_owned(),
+                            text: "Option one".to_owned(),
                         }],
                         correct: false,
                     },
@@ -874,9 +862,9 @@ mod tests {
         assert_eq!(
             block(&lesson, 0)["options"],
             json!([
-                { "text": "When main returns", "state": "disabled", "checked": false },
-                { "text": "When the object leaves scope", "state": "open", "checked": false },
-                { "text": "When you call close", "state": "open", "checked": false },
+                { "text": "Option one", "state": "disabled", "checked": false },
+                { "text": "Option two", "state": "open", "checked": false },
+                { "text": "Option three", "state": "open", "checked": false },
             ]),
         );
         assert_eq!(block(&lesson, 0)["feedback"], json!(["WRONG-FEEDBACK"]));
@@ -895,7 +883,7 @@ mod tests {
         assert_eq!(block(&lesson, 0)["status"], json!("solved"));
         assert_eq!(
             block(&lesson, 0)["options"][1],
-            json!({ "text": "When the object leaves scope", "state": "right", "checked": true }),
+            json!({ "text": "Option two", "state": "right", "checked": true }),
         );
         assert_eq!(block(&lesson, 0)["feedback"], json!(["RIGHT-FEEDBACK"]));
     }
@@ -923,7 +911,7 @@ mod tests {
     fn a_free_text_answer_waits_for_quiz_result() {
         let mut lesson = lesson_with_quizzes();
         let sent = lesson
-            .answer_text(id(3), " It moves the object. ")
+            .answer_text(id(3), " My first attempt. ")
             .expect("the quiz is open");
         assert_eq!(
             sent,
@@ -934,18 +922,18 @@ mod tests {
                     attempt: 1,
                     answer: QuizAnswer::Text {
                         kind: ResponseKind::ShortAnswer,
-                        text: "It moves the object.".to_owned(),
+                        text: "My first attempt.".to_owned(),
                     },
                 },
             },
         );
         assert_eq!(block(&lesson, 2)["status"], json!("submitted"));
-        assert_eq!(block(&lesson, 2)["answer"], json!("It moves the object."));
+        assert_eq!(block(&lesson, 2)["answer"], json!("My first attempt."));
 
         let marked = ok(
             &mut lesson,
             "quiz_result",
-            json!({ "quiz": "b3", "verdict": "incorrect", "feedback": "Nothing has moved yet." }),
+            json!({ "quiz": "b3", "verdict": "incorrect", "feedback": "Please try again." }),
         );
         assert_eq!(
             marked,
@@ -956,13 +944,10 @@ mod tests {
             },
         );
         assert_eq!(block(&lesson, 2)["status"], json!("wrong"));
-        assert_eq!(
-            block(&lesson, 2)["feedback"],
-            json!("Nothing has moved yet.")
-        );
+        assert_eq!(block(&lesson, 2)["feedback"], json!("Please try again."));
 
         lesson
-            .answer_text(id(3), "It casts to an rvalue.")
+            .answer_text(id(3), "My answer.")
             .expect("a wrong answer may be retried");
         assert_eq!(block(&lesson, 2)["status"], json!("submitted"));
         assert_eq!(block(&lesson, 2).get("feedback"), None);

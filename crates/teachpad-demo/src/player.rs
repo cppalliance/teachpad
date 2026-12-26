@@ -30,10 +30,10 @@ use crate::tutor::Tutor;
 ///
 /// ```no_run
 /// # async fn example() -> Result<(), teachpad_demo::ScriptError> {
-/// use teachpad_demo::{Pace, STRAW_POLL, Script, run};
+/// use teachpad_demo::{Pace, Script, run};
 /// use teachpad_session::Session;
 ///
-/// let script = Script::parse(STRAW_POLL)?;
+/// let script = Script::companion("Section title", "Offer a hint after the first attempt.");
 /// let (session, mut events) = Session::new();
 /// // A server would get a clone of `session` here.
 /// run(&session, &mut events, &script, Pace::Live).await
@@ -76,7 +76,7 @@ pub async fn run(
 ///
 /// let script = Script::parse(
 ///     r#"[
-///         { "tool": "new_page", "args": { "section_title": "Taking a Straw Poll" } },
+///         { "tool": "new_page", "args": { "section_title": "Section title" } },
 ///         { "assistant": "Read this section, then try the quiz." }
 ///     ]"#,
 /// )?;
@@ -316,10 +316,10 @@ mod tests {
     async fn a_script_writes_the_page_and_the_chat_in_step_order() {
         let (session, mut events) = session();
         let steps = script(&json!([
-            { "tool": "new_page", "args": { "section_title": "Taking a Straw Poll" } },
-            { "tool": "exposition", "args": { "markdown": "The chair states the question." } },
+            { "tool": "new_page", "args": { "section_title": "Section title" } },
+            { "tool": "exposition", "args": { "markdown": "An opening paragraph." } },
             { "assistant": "Read this section, then try the quiz." },
-            { "student": " Why five columns? " },
+            { "student": " Can you explain? " },
             { "notice": "**Milestone 2 unlocked**" },
             { "suggestions": ["Take the quiz", "Explain this page"] },
         ]));
@@ -329,10 +329,7 @@ mod tests {
             .expect("every step applies");
 
         let frames = frames(&session);
-        assert_eq!(
-            frames[0]["page"]["section_title"],
-            json!("Taking a Straw Poll")
-        );
+        assert_eq!(frames[0]["page"]["section_title"], json!("Section title"));
         assert_eq!(frames[0]["page"]["blocks"][0]["kind"], json!("exposition"));
         assert_eq!(
             frames[1]["suggestions"],
@@ -343,7 +340,7 @@ mod tests {
             chat_lines(&session),
             [
                 "assistant: Read this section, then try the quiz.",
-                "user: Why five columns?",
+                "user: Can you explain?",
                 "notice: **Milestone 2 unlocked**",
             ],
         );
@@ -355,12 +352,12 @@ mod tests {
         let steps = script(&json!([
             { "tool": "new_page" },
             { "tool": "exposition", "args": { "markdown": "Text." } },
-            { "tool": "pop_quiz", "as": "poll", "args": { "question": "Which?", "options": [
+            { "tool": "pop_quiz", "as": "choice", "args": { "question": "Which?", "options": [
                 { "text": "This", "correct": true },
                 { "text": "That", "correct": false },
             ] } },
             { "tool": "short_answer", "as": "why", "args": { "question": "Why?" } },
-            { "answer": { "quiz": "@poll", "picks": [1] } },
+            { "answer": { "quiz": "@choice", "picks": [1] } },
             { "answer": { "quiz": "@why", "text": "Because." } },
             { "tool": "quiz_result",
               "args": { "quiz": "@why", "verdict": "correct", "feedback": "Exactly." } },
@@ -415,8 +412,8 @@ mod tests {
             (
                 json!([
                     { "tool": "new_page" },
-                    { "tool": "pop_quiz", "as": "poll", "args": quiz },
-                    { "answer": { "quiz": "@poll", "picks": [7] } },
+                    { "tool": "pop_quiz", "as": "choice", "args": quiz },
+                    { "answer": { "quiz": "@choice", "picks": [7] } },
                 ]),
                 "step 3 was refused",
             ),
@@ -446,7 +443,7 @@ mod tests {
             { "tool": "exposition", "args": { "markdown": "One." } },
             { "tool": "exposition", "args": { "markdown": "Two." } },
             { "assistant": "Read this section." },
-            { "student": "Why five columns?" },
+            { "student": "Can you explain?" },
         ]));
         let started = tokio::time::Instant::now();
 

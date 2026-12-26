@@ -10,6 +10,15 @@ publish.workspace = true
 build = "build.rs"
 
 [dependencies]
+anyhow.workspace = true
+time.workspace = true
+dirs.workspace = true
+sha1.workspace = true
+tempfile.workspace = true
+teachpad-demo.workspace = true
+reqwest.workspace = true
+sha2.workspace = true
+zip.workspace = true
 runvil-speech.workspace = true
 hound.workspace = true
 teachpad-session.workspace = true
@@ -27,9 +36,6 @@ url.workspace = true
 
 [dev-dependencies]
 runvil-speech = { workspace = true, features = ["test-fixtures"] }
-anyhow.workspace = true
-teachpad-demo.workspace = true
-tempfile.workspace = true
 tokio = { workspace = true, features = ["rt-multi-thread", "signal", "test-util"] }
 tokio-tungstenite.workspace = true
 tower.workspace = true

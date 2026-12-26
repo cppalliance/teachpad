@@ -134,6 +134,17 @@
     font-size: 0.85rem;
   }
 
+  .page-end .home-link {
+    display: inline-flex;
+    align-items: center;
+    color: var(--link);
+    text-decoration: none;
+  }
+
+  .home-link:hover {
+    background: var(--info-bg);
+  }
+
   .lesson-actions .btn {
     min-width: 0;
     overflow: hidden;

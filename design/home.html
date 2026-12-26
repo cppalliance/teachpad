@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lesson library · TeachPad</title>
+  <link rel="stylesheet" href="../ui/src/tokens.css">
+  <link rel="stylesheet" href="../ui/src/home/library.css">
+</head>
+<body class="library">
+  <header class="library-header">
+    <div class="library-brand">
+      <svg viewBox="0 0 40 40" aria-hidden="true" class="library-mark">
+        <path d="M2 10Q12 10 18 16V34Q10 29 2 29ZM38 10Q28 10 22 16V34Q30 29 38 29Z"/>
+        <path d="M20 0Q21 6 27 7Q21 8 20 14Q19 8 13 7Q19 6 20 0Z"/>
+      </svg>
+      TeachPad
+    </div>
+    <button type="button" class="library-refresh">Refresh</button>
+  </header>
+  <main class="library-main">
+    <div class="library-heading">
+      <h1>Lesson library</h1>
+      <span class="library-status" role="status">1 lesson</span>
+    </div>
+    <!-- A card with unavailable cover art. Live entries come from /api/catalog. -->
+    <div class="library-shelf">
+      <article class="library-card">
+        <div class="library-art">
+          <svg viewBox="0 0 40 40" aria-hidden="true" class="library-mark">
+            <path d="M2 10Q12 10 18 16V34Q10 29 2 29ZM38 10Q28 10 22 16V34Q30 29 38 29Z"/>
+            <path d="M20 0Q21 6 27 7Q21 8 20 14Q19 8 13 7Q19 6 20 0Z"/>
+          </svg>
+          <svg class="library-ribbon" aria-hidden="true" viewBox="0 0 26 42">
+            <path fill="#22554b" d="M0 0H26V42L13 34L0 42Z"/>
+          </svg>
+        </div>
+        <div class="library-copy">
+          <div class="library-meta">
+            <span class="library-level">Beginner</span>
+            <span class="library-duration">
+              <svg aria-hidden="true" viewBox="0 0 24 24">
+                <circle cx="12" cy="12" r="9"/>
+                <path d="M12 7v5l3 2"/>
+              </svg>
+              1 hr 50 min
+            </span>
+          </div>
+          <h2 id="lesson-0" class="library-title" data-style="serif">Woven light</h2>
+          <p class="library-author">By M. Gray</p>
+          <p class="library-summary">Watch how light changes across a photograph and use it to guide the eye through the frame.</p>
+          <button type="button" id="open-0" class="library-start" aria-labelledby="open-0 lesson-0">Start lesson</button>
+          <p class="library-error" role="alert"></p>
+        </div>
+      </article>
+    </div>
+  </main>
+</body>
+</html>

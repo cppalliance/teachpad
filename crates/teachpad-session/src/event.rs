@@ -14,9 +14,9 @@ use crate::wording;
 /// use teachpad_session::StudentEvent;
 ///
 /// let event = StudentEvent::UserMessage {
-///     text: "Why five columns?".to_owned(),
+///     text: "Can you explain?".to_owned(),
 /// };
-/// assert_eq!(event.to_model_text(), "Why five columns?");
+/// assert_eq!(event.to_model_text(), "Can you explain?");
 /// ```
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum StudentEvent {
@@ -60,14 +60,14 @@ impl StudentEvent {
     ///     answer: QuizAnswer::Picks {
     ///         picks: vec![Pick {
     ///             letter: 'B',
-    ///             text: "Count the room".to_owned(),
+    ///             text: "Second option".to_owned(),
     ///         }],
     ///         correct: false,
     ///     },
     /// };
     /// assert_eq!(
     ///     event.to_model_text(),
-    ///     "Quiz b7, attempt 1: chose B \"Count the room\". Incorrect.",
+    ///     "Quiz b7, attempt 1: chose B \"Second option\". Incorrect.",
     /// );
     /// # Ok::<(), serde_json::Error>(())
     /// ```
@@ -86,7 +86,7 @@ impl StudentEvent {
 ///
 /// let answer = QuizAnswer::Text {
 ///     kind: ResponseKind::ShortAnswer,
-///     text: "It casts to an rvalue.".to_owned(),
+///     text: "My answer.".to_owned(),
 /// };
 /// assert!(matches!(answer, QuizAnswer::Text { .. }));
 /// ```
@@ -117,7 +117,7 @@ pub enum QuizAnswer {
 ///
 /// let pick = Pick {
 ///     letter: 'B',
-///     text: "Count the room".to_owned(),
+///     text: "Second option".to_owned(),
 /// };
 /// assert_eq!(pick.letter, 'B');
 /// ```

@@ -1,7 +1,7 @@
 // The quiz boxes, drawn from frames and compared with the page design.
 import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
-import { boot, sampleFrames, studentFrames } from "./helpers/boot.mjs";
+import { boot, studentFrames } from "./helpers/boot.mjs";
 import {
   choiceQuiz,
   designDocument,
@@ -14,7 +14,7 @@ import { findHtmlProblems } from "./helpers/html-rules.mjs";
 import { skeleton } from "./helpers/skeleton.mjs";
 
 const DESIGN = "page-contact-sheet.html";
-const ANSWER = "It casts to an rvalue.";
+const ANSWER = "My answer.";
 
 /** Types into a field the way a student does. */
 function type(field, text) {
@@ -72,12 +72,74 @@ describe("the quizzes", () => {
 
   it("draw every quiz sample of the contact sheet as the design file has it", async () => {
     const design = await designDocument(DESIGN);
-    app = await boot();
-    for (const frame of await sampleFrames()) {
-      app.deliver(frame);
-    }
-
-    const drawn = [...app.document.querySelectorAll("form.quiz")];
+    const three = ["One", "Two", "Three"];
+    const four = ["First possible answer", "Second", "Third", "Fourth"];
+    const right = choiceQuiz("b2", three, {
+      status: "solved",
+      attempts: 1,
+      feedback: ["Well done."],
+    });
+    right.options[0] = { text: "One", state: "right", checked: true };
+    const wrong = choiceQuiz("b3", three, {
+      attempts: 1,
+      feedback: ["Try another answer."],
+    });
+    wrong.options[0].state = "disabled";
+    const partial = choiceQuiz("b6", four, {
+      multiple: true,
+      attempts: 1,
+      missing: true,
+      feedback: ["Try another answer."],
+    });
+    partial.options[0].checked = true;
+    partial.options[2].state = "disabled";
+    const solved = choiceQuiz("b7", four, {
+      multiple: true,
+      status: "solved",
+      attempts: 2,
+    });
+    solved.options = four.map((text, index) => ({
+      text,
+      state: index === 2 ? "disabled" : "right",
+      checked: index !== 2,
+    }));
+    const question = "What does `x` represent?";
+    const submitted = { question, attempts: 1, answer: ANSWER };
+    const drawn = await draw(
+      choiceQuiz("b1", four),
+      right,
+      wrong,
+      choiceQuiz("b4", ["`a`", "`b`", "`c`", "`d`"], {
+        question: "Which value of `x`?",
+      }),
+      choiceQuiz("b5", four, { multiple: true }),
+      partial,
+      solved,
+      responseQuiz("b8", "short_essay", {
+        question: "Explain your reasoning.",
+        words: 100,
+      }),
+      responseQuiz("b9", "short_answer", { question }),
+      responseQuiz("b10", "short_answer", {
+        ...submitted,
+        status: "submitted",
+      }),
+      responseQuiz("b11", "short_answer", {
+        ...submitted,
+        status: "right",
+        feedback: "Exactly.",
+      }),
+      responseQuiz("b12", "short_answer", {
+        ...submitted,
+        status: "wrong",
+        feedback: "Check `x` again.",
+      }),
+      responseQuiz("b13", "try_it", {
+        question: "Change the code so it returns `x * 2`.",
+        code: "return x + 1;",
+        language: "cpp",
+      }),
+    );
     const designed = [...design.querySelectorAll("article.page > form.quiz")];
     assert.equal(drawn.length, designed.length);
     for (const [index, form] of designed.entries()) {
@@ -90,18 +152,18 @@ describe("the quizzes", () => {
   it("draw the essay and the Try It box after Submit as their open sample with the status area", async () => {
     const design = await designDocument(DESIGN);
     const essay = { question: "Describe a problem.", words: 100 };
-    const tryIt = { question: "Double it.", code: "co_return x + 1;" };
-    const feedback = "Nothing has moved yet.";
+    const tryIt = { question: "Double it.", code: "return x + 1;" };
+    const feedback = "Try again.";
     const [sentEssay, wrongTryIt] = await draw(
       responseQuiz("b1", "short_essay", {
         ...essay,
         status: "submitted",
-        answer: "Shared state.",
+        answer: "A thought.",
       }),
       responseQuiz("b2", "try_it", {
         ...tryIt,
         status: "wrong",
-        answer: "co_return x;",
+        answer: "return x;",
         feedback,
       }),
     );
@@ -110,7 +172,7 @@ describe("the quizzes", () => {
       design,
       ".callout.quiz (free text)",
       ".callout.quiz (short answer, sent)",
-      "Shared state.",
+      "A thought.",
     );
     expectedEssay.querySelector(".q").textContent = essay.question;
     assert.equal(skeleton(sentEssay), skeleton(expectedEssay));
@@ -119,7 +181,7 @@ describe("the quizzes", () => {
       design,
       ".callout.quiz (try it, code)",
       ".callout.quiz (short answer, wrong)",
-      "co_return x;",
+      "return x;",
     );
     expectedTryIt.querySelector(".q").textContent = tryIt.question;
     const line = expectedTryIt.querySelector(".feedback");
@@ -184,7 +246,7 @@ describe("the quizzes", () => {
         status: "wrong",
         attempts: 1,
         answer: "It moves the object.",
-        feedback: "Nothing has moved yet.",
+        feedback: "Try again.",
       }),
     );
     const field = answer.querySelector(".field");
@@ -239,8 +301,8 @@ describe("the quizzes", () => {
 
   it("put four or more short options in two columns", async () => {
     const [short, long, few] = await draw(
-      choiceQuiz("b1", ["`int`", "`std::mutex`", "`void`", "`std::thread`"]),
-      choiceQuiz("b2", ["Restate the question", "Count", "Close", "All"]),
+      choiceQuiz("b1", ["`a`", "`b`", "`c`", "`d`"]),
+      choiceQuiz("b2", ["First possible answer", "Second", "Third", "Fourth"]),
       choiceQuiz("b3", ["Yes", "No", "Maybe"]),
     );
     assert.equal(short.querySelector(".options").className, "options grid");

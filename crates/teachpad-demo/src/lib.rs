@@ -13,14 +13,14 @@
 //!
 //! let script = Script::parse(
 //!     r#"[
-//!         { "tool": "new_page", "args": { "section_title": "Taking a Straw Poll" } },
-//!         { "tool": "pop_quiz", "as": "poll", "args": {
-//!             "question": "What should the chair do first?",
+//!         { "tool": "new_page", "args": { "section_title": "Section title" } },
+//!         { "tool": "pop_quiz", "as": "choice", "args": {
+//!             "question": "Which option?",
 //!             "options": [
-//!                 { "text": "Restate the question", "correct": true },
-//!                 { "text": "Count the room", "correct": false }
+//!                 { "text": "First option", "correct": true },
+//!                 { "text": "Second option", "correct": false }
 //!             ] } },
-//!         { "answer": { "quiz": "@poll", "picks": [1] } }
+//!         { "answer": { "quiz": "@choice", "picks": [1] } }
 //!     ]"#,
 //! )?;
 //! let (session, mut events) = Session::new();
@@ -44,4 +44,4 @@ mod wording;
 pub use crate::error::ScriptError;
 pub use crate::pace::Pace;
 pub use crate::player::{play, run};
-pub use crate::script::{STRAW_POLL, Script};
+pub use crate::script::Script;

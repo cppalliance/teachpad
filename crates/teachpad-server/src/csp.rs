@@ -25,10 +25,10 @@ pub(crate) const POLICY: &str = "default-src 'self'; script-src 'self'; style-sr
 /// Stamps the policy on a response, refusals included.
 pub(crate) async fn stamp(request: Request, next: Next) -> Response {
     let mut response = next.run(request).await;
-    response.headers_mut().insert(
-        header::CONTENT_SECURITY_POLICY,
-        HeaderValue::from_static(POLICY),
-    );
+    response
+        .headers_mut()
+        .entry(header::CONTENT_SECURITY_POLICY)
+        .or_insert(HeaderValue::from_static(POLICY));
     response
 }
 

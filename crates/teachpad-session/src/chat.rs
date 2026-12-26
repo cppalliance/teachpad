@@ -172,14 +172,14 @@ mod tests {
     fn entries_keep_their_order_their_speaker_and_their_time() {
         let mut chat = Chat::default();
         assert!(chat.add(Speaker::Assistant, " Read this section. ", 1000));
-        assert!(chat.add(Speaker::User, "Why five columns?", 2000));
+        assert!(chat.add(Speaker::User, "Can you explain?", 2000));
         assert!(chat.add(Speaker::Notice, "**Milestone 2 unlocked**", 3000));
         assert!(!chat.add(Speaker::Assistant, "  \n", 4000));
         assert_eq!(
             serde_json::to_value(&chat).expect("a chat serializes")["entries"],
             json!([
                 { "kind": "assistant", "text": "Read this section.", "at": 1000 },
-                { "kind": "user", "text": "Why five columns?", "at": 2000 },
+                { "kind": "user", "text": "Can you explain?", "at": 2000 },
                 { "kind": "notice", "text": "**Milestone 2 unlocked**", "at": 3000 },
             ]),
         );

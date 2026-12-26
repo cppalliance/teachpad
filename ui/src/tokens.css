@@ -17,6 +17,25 @@
 }
 
 @layer base {
+  .library {
+    --page: #f6f3eb;
+    --paper: #fffefa;
+    --ink: #172e2b;
+    --pine: #133d38;
+    --deep: #0b2e2a;
+    --gold: #f5cc75;
+    --muted: #52635e;
+    --rule: #dbd9cc;
+    --accent: #22554b;
+    --sky: #dae5da;
+    --error: #942f1c;
+    --shadow: #1e32291a;
+    --edge: #ffffff70;
+    --serif: "Georgia", "Iowan Old Style", "Times New Roman", serif;
+    --sans: "Segoe UI", system-ui, sans-serif;
+    --mono: "Cascadia Mono", "Consolas", monospace;
+  }
+
   /* The textbook side: a white page with serif text. Box colors have fixed
      meanings: blue is information, yellow is a personal note, red is a quiz
      and green is progress. */

@@ -69,6 +69,21 @@ function checkPairs(palette, pairs) {
   }
 }
 
+it("keeps library text, controls and focus rings readable with any cover color", () => {
+  checkPairs(readPalette(".library"), [
+    ["--ink", "--page", TEXT],
+    ["--ink", "--paper", TEXT],
+    ["--muted", "--page", TEXT],
+    ["--muted", "--paper", TEXT],
+    ["--accent", "--paper", TEXT],
+    ["--paper", "--pine", TEXT],
+    ["--paper", "--deep", TEXT],
+    ["--error", "--paper", TEXT],
+    ["--gold", "--pine", EDGE],
+    ["--accent", "--sky", EDGE],
+  ]);
+});
+
 describe("the textbook palette", () => {
   const palette = readPalette(".textbook");
 

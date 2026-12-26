@@ -16,6 +16,9 @@ use crate::{assets, commands, cross_site, csp, socket};
 /// What every route can reach.
 #[derive(Debug, Clone)]
 pub(crate) struct AppState {
+    pub(crate) library_folder: Option<std::sync::Arc<std::path::Path>>,
+    pub(crate) home: bool,
+    pub(crate) lesson: Option<crate::LessonPack>,
     pub(crate) speech: crate::speech::Service,
     /// The session the sockets read and the command route writes.
     pub(crate) session: Session,
@@ -29,7 +32,7 @@ pub(crate) struct AppState {
     pub(crate) open: mpsc::Sender<()>,
 }
 
-/// Builds the router. The guard covers the socket and both POST routes,
+/// Builds the router. The guard covers sockets and API requests,
 /// and the content policy covers every response.
 pub(crate) fn router(state: AppState) -> Router {
     let guarded = commands::routes()
@@ -38,10 +41,12 @@ pub(crate) fn router(state: AppState) -> Router {
         .merge(crate::speech::routes())
         .layer(middleware::from_fn(cross_site::guard));
     assets::routes()
+        .merge(crate::pack::routes())
         .layer(middleware::from_fn(deadline))
         .merge(guarded)
+        .with_state(state.clone())
+        .merge(crate::library::routes(state))
         .layer(middleware::from_fn(csp::stamp))
-        .with_state(state)
 }
 
 const HTTP_LIMIT: Duration = Duration::from_secs(30);
@@ -93,9 +98,20 @@ pub(crate) mod testing {
     }
 
     fn build(session: Session, ui: UiSource) -> Router {
+        build_with_pack(session, ui, None)
+    }
+
+    pub(crate) fn build_with_pack(
+        session: Session,
+        ui: UiSource,
+        lesson: Option<crate::LessonPack>,
+    ) -> Router {
         let (_stop, stopping) = watch::channel(false);
         let (open, _closed) = mpsc::channel(1);
         super::router(AppState {
+            library_folder: None,
+            home: false,
+            lesson,
             speech: crate::speech::Service::default(),
             session,
             ui,

@@ -208,7 +208,7 @@ mod tests {
             ("tailored_for_you", json!({ "markdown": "For you." })),
             (
                 "bar_chart",
-                json!({ "caption": "A poll", "bars": [{ "label": "SF", "value": 1 }] }),
+                json!({ "caption": "Totals", "bars": [{ "label": "A", "value": 1 }] }),
             ),
             ("success", json!({ "text": "Nice work." })),
             ("footnote", json!({ "markdown": "A note." })),
@@ -389,7 +389,7 @@ mod tests {
             ("progress", json!({ "done": 5, "total": 4, "label": "x" })),
             (
                 "bar_chart",
-                json!({ "caption": "A poll", "bars": [{ "label": "A", "value": -1 }] }),
+                json!({ "caption": "Totals", "bars": [{ "label": "A", "value": -1 }] }),
             ),
             tree(json!([["a"], ["a"]]), json!([])),
             tree(json!([["a"], ["b"]]), json!([{ "from": "a", "to": "c" }])),
@@ -428,13 +428,13 @@ mod tests {
             };
         let events = [
             StudentEvent::UserMessage {
-                text: "Why five columns?".to_owned(),
+                text: "Can you explain?".to_owned(),
             },
             StudentEvent::QuizAnswered {
                 quiz: quiz("b7"),
                 attempt: 1,
                 answer: QuizAnswer::Picks {
-                    picks: vec![pick('B', "Count the room")],
+                    picks: vec![pick('B', "Second option")],
                     correct: false,
                 },
             },
@@ -442,17 +442,13 @@ mod tests {
                 quiz: quiz("b8"),
                 attempt: 2,
                 answer: QuizAnswer::Picks {
-                    picks: vec![
-                        pick('A', "Strongly favor"),
-                        pick('C', "Neutral"),
-                        pick('E', "Strongly against"),
-                    ],
+                    picks: vec![pick('A', "First"), pick('C', "Middle"), pick('E', "Fifth")],
                     correct: true,
                 },
             },
-            wrote("b9", 1, ResponseKind::ShortAnswer, "It casts to an rvalue."),
+            wrote("b9", 1, ResponseKind::ShortAnswer, "My answer."),
             wrote("b10", 1, ResponseKind::ShortEssay, "Shared state."),
-            wrote("b11", 3, ResponseKind::TryIt, "co_return x * 2;"),
+            wrote("b11", 3, ResponseKind::TryIt, "return x * 2;"),
             StudentEvent::ContinuePressed {
                 page: serde_json::from_value(json!(1)).expect("1 is a page number"),
                 label: "Continue to 3.3".to_owned(),
@@ -463,13 +459,12 @@ mod tests {
         assert_eq!(
             lines,
             [
-                "Why five columns?",
-                "Quiz b7, attempt 1: chose B \"Count the room\". Incorrect.",
-                "Quiz b8, attempt 2: chose A \"Strongly favor\", C \"Neutral\" and E \"Strongly \
-                 against\". Correct.",
-                "Quiz b9 (short answer), attempt 1: the student wrote \"It casts to an rvalue.\"",
+                "Can you explain?",
+                "Quiz b7, attempt 1: chose B \"Second option\". Incorrect.",
+                "Quiz b8, attempt 2: chose A \"First\", C \"Middle\" and E \"Fifth\". Correct.",
+                "Quiz b9 (short answer), attempt 1: the student wrote \"My answer.\"",
                 "Quiz b10 (short essay), attempt 1: the student wrote \"Shared state.\"",
-                "Quiz b11 (try it), attempt 3: the student wrote \"co_return x * 2;\"",
+                "Quiz b11 (try it), attempt 3: the student wrote \"return x * 2;\"",
                 "The student pressed \"Continue to 3.3\" on page 1.",
                 "The student asked for the last reply again.",
             ],

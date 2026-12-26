@@ -25,13 +25,12 @@ pub(crate) fn routes() -> Router<AppState> {
 
 /// Upgrades `GET /ws` to a socket. An upgrade from a foreign origin is
 /// refused, since older browsers leave the cross-site mark off an upgrade.
-async fn upgrade(State(state): State<AppState>, upgrade: WebSocketUpgrade) -> Response {
+pub(crate) async fn upgrade(State(state): State<AppState>, upgrade: WebSocketUpgrade) -> Response {
     upgrade
         .max_message_size(MAX_INBOUND)
         .max_frame_size(MAX_INBOUND)
         .on_upgrade(move |socket| async move {
             let _open = state.open;
-            // The installer smoke test waits for this exact log message.
             tracing::info!("socket opened");
             let (outgoing, incoming) = socket.split();
             let ending = relay::run(outgoing, incoming, &state.session, state.stopping).await;

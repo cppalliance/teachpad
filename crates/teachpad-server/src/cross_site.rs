@@ -1,13 +1,13 @@
 //! Cross-site request blocking for the loopback server.
 //!
 //! Any page the user visits can send requests to `127.0.0.1`, so without
-//! these checks the socket and both POST routes are open to request
-//! forgery and DNS rebinding. The [`guard`] middleware wraps all three.
+//! these checks the socket and API routes are open to request
+//! forgery and DNS rebinding. The [`guard`] middleware wraps these handlers.
 //! It refuses a request that the browser marks `Sec-Fetch-Site:
 //! cross-site`. It refuses a request whose `Host` is not loopback, which is
 //! the one thing a rebound page cannot forge. It asks every request with a
 //! body to declare JSON or WAV as appropriate, forcing a preflight that no
-//! foreign page passes. Check Origin on all three routes, including socket
+//! foreign page passes. Check Origin on all guarded routes, including socket
 //! upgrades from browsers that omit Sec-Fetch-Site.
 
 use axum::extract::Request;

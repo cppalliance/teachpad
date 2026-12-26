@@ -9,8 +9,9 @@ const RETRY_BUDGET_MS = 60_000;
 
 /** Returns the address of the socket on the server this page came from. */
 export function socketUrl(): string {
-  const scheme = location.protocol === "https:" ? "wss" : "ws";
-  return `${scheme}://${location.host}/ws`;
+  const url = new URL("./ws", location.href);
+  url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
+  return url.href;
 }
 
 export class Socket {

@@ -26,7 +26,11 @@ const BROKEN_PAGE = `<!DOCTYPE html>
 </html>`;
 
 describe("the design files follow the HTML rules", () => {
-  for (const file of ["page-contact-sheet.html", "chat-panel.html"]) {
+  for (const file of [
+    "home.html",
+    "page-contact-sheet.html",
+    "chat-panel.html",
+  ]) {
     it(file, async () => {
       const html = await readFile(path.join(designDir, file), "utf8");
       const { window } = new JSDOM(html);

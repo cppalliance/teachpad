@@ -55,8 +55,8 @@ body{background:var(--desk);color:var(--text);font-family:var(--sans);padding:32
     <div class="messages" id="messages" role="log" aria-live="polite" aria-label="Conversation">
       <time class="stamp" datetime="2026-11-21T09:41">Today 9:41 AM</time>
       <div class="msg in"><span class="visually-hidden">Tutor</span><div class="bubble in tail"><p>Read this section, then try the quiz.</p></div></div>
-      <div class="msg out"><span class="visually-hidden">You</span><div class="bubble out tail"><p>Do I restate the question before or after closing the queue?</p></div></div>
-      <div class="msg in"><span class="visually-hidden">Tutor</span><div class="bubble in tail"><p>After. Close the queue, restate the question, then poll.</p></div>
+      <div class="msg out"><span class="visually-hidden">You</span><div class="bubble out tail"><p>Can I get a hint before I try again?</p></div></div>
+      <div class="msg in"><span class="visually-hidden">Tutor</span><div class="bubble in tail"><p>Yes. Tell me which part feels tricky.</p></div>
         <div class="actions" role="group" aria-label="Message actions">
           <button type="button" data-act="copy" aria-label="Copy" title="Copy"><svg aria-hidden="true"><use href="#i-copy"/></svg></button>
           <button type="button" data-act="speak" aria-label="Read aloud" title="Read aloud" aria-pressed="false"><svg aria-hidden="true"><use href="#i-speaker"/></svg></button>
@@ -96,11 +96,11 @@ body{background:var(--desk);color:var(--text);font-family:var(--sans);padding:32
     </div></div>
   <div class="spec"><div class="label">.bubble.out</div>
     <div class="stage">
-      <div class="msg out"><span class="visually-hidden">You</span><div class="bubble out tail"><p>Can I combine restating and polling in one step?</p></div></div>
+      <div class="msg out"><span class="visually-hidden">You</span><div class="bubble out tail"><p>Can you explain the example?</p></div></div>
     </div></div>
   <div class="spec"><div class="label">.bubble.in (paragraphs and inline code)</div>
     <div class="stage">
-      <div class="msg in"><span class="visually-hidden">Tutor</span><div class="bubble in tail"><p><code>std::move</code> only casts to an rvalue reference.</p><p>The move happens when a move constructor or move assignment runs.</p></div></div>
+      <div class="msg in"><span class="visually-hidden">Tutor</span><div class="bubble in tail"><p><code>x</code> stands for the input.</p><p>What happens if you change it?</p></div></div>
     </div></div>
   <div class="spec"><div class="label">.typing</div>
     <div class="stage">
@@ -116,7 +116,7 @@ body{background:var(--desk);color:var(--text);font-family:var(--sans);padding:32
 <div class="band">Icon row under the last assistant bubble</div>
 <div class="cols">
   <div class="spec"><div class="label">.actions (default)</div>
-    <div class="stage tight"><div class="msg in"><span class="visually-hidden">Tutor</span><div class="bubble in tail"><p>After. Close the queue, restate the question, then poll.</p></div>
+    <div class="stage tight"><div class="msg in"><span class="visually-hidden">Tutor</span><div class="bubble in tail"><p>Yes. Tell me which part feels tricky.</p></div>
       <div class="actions" role="group" aria-label="Message actions">
         <button type="button" data-act="copy" aria-label="Copy" title="Copy"><svg aria-hidden="true"><use href="#i-copy"/></svg></button>
         <button type="button" data-act="speak" aria-label="Read aloud" title="Read aloud" aria-pressed="false"><svg aria-hidden="true"><use href="#i-speaker"/></svg></button>
@@ -125,7 +125,7 @@ body{background:var(--desk);color:var(--text);font-family:var(--sans);padding:32
       </div>
     </div></div></div>
   <div class="spec"><div class="label">.actions (speaking)</div>
-    <div class="stage tight"><div class="msg in"><span class="visually-hidden">Tutor</span><div class="bubble in tail"><p>After. Close the queue, restate the question, then poll.</p></div>
+    <div class="stage tight"><div class="msg in"><span class="visually-hidden">Tutor</span><div class="bubble in tail"><p>Yes. Tell me which part feels tricky.</p></div>
       <div class="actions" role="group" aria-label="Message actions">
         <button type="button" data-act="copy" aria-label="Copy" title="Copy"><svg aria-hidden="true"><use href="#i-copy"/></svg></button>
         <button type="button" data-act="speak" aria-label="Read aloud" title="Read aloud" aria-pressed="true"><svg aria-hidden="true"><use href="#i-speaker"/></svg></button>
@@ -134,7 +134,7 @@ body{background:var(--desk);color:var(--text);font-family:var(--sans);padding:32
       </div>
     </div></div></div>
   <div class="spec"><div class="label">.actions (copied)</div>
-    <div class="stage tight"><div class="msg in"><span class="visually-hidden">Tutor</span><div class="bubble in tail"><p>After. Close the queue, restate the question, then poll.</p></div>
+    <div class="stage tight"><div class="msg in"><span class="visually-hidden">Tutor</span><div class="bubble in tail"><p>Yes. Tell me which part feels tricky.</p></div>
       <div class="actions" role="group" aria-label="Message actions">
         <button class="done" type="button" data-act="copy" aria-label="Copy" title="Copy"><svg aria-hidden="true"><use href="#i-copy"/></svg></button>
         <button type="button" data-act="speak" aria-label="Read aloud" title="Read aloud" aria-pressed="false"><svg aria-hidden="true"><use href="#i-speaker"/></svg></button>
@@ -156,7 +156,7 @@ body{background:var(--desk);color:var(--text);font-family:var(--sans);padding:32
   <div class="spec"><div class="label">.composer (typing, send ready)</div>
     <div class="stage tight"><form class="composer" autocomplete="off">
       <label class="visually-hidden" for="draft-typing">Message the tutor</label>
-      <textarea class="field-area" id="draft-typing" rows="1" placeholder="Message the tutor">Why close the queue first?</textarea>
+      <textarea class="field-area" id="draft-typing" rows="1" placeholder="Message the tutor">Can I try again?</textarea>
       <div class="live-draft" aria-live="polite" hidden></div>
       <button class="mic" type="button" aria-label="Record" title="Record"><svg aria-hidden="true"><use href="#i-mic"/></svg></button>
       <button class="send" type="submit" aria-label="Send" title="Send"><svg aria-hidden="true"><use href="#i-send"/></svg></button></form></div></div>
@@ -164,7 +164,7 @@ body{background:var(--desk);color:var(--text);font-family:var(--sans);padding:32
     <div class="stage tight"><form class="composer recording" autocomplete="off">
       <label class="visually-hidden" for="draft-recording">Message the tutor</label>
       <textarea class="field-area" id="draft-recording" rows="1" placeholder="Message the tutor" readonly hidden></textarea>
-      <div class="live-draft" aria-live="polite">Why close <span class="tentative">the queue</span></div>
+      <div class="live-draft" aria-live="polite">Can I <span class="tentative">try again</span></div>
       <button class="mic" type="button" aria-label="Stop recording" title="Stop recording"><svg aria-hidden="true"><use href="#i-stop"/></svg></button>
       <button class="send" type="submit" aria-label="Stop recording and send" title="Stop recording and send"><svg aria-hidden="true"><use href="#i-send"/></svg></button></form></div></div>
   <div class="spec"><div class="label">.composer.disabled (tutor is replying)</div>
@@ -282,11 +282,11 @@ mic.addEventListener("click", () => {
   if (on) {
     const tentative = document.createElement("span");
     tentative.className = "tentative";
-    tentative.textContent = "the queue";
-    liveDraft.replaceChildren([draft.value, "Why do I close "].filter(Boolean).join(" "), tentative);
+    tentative.textContent = "try again";
+    liveDraft.replaceChildren([draft.value, "Can I "].filter(Boolean).join(" "), tentative);
   } else {
     liveDraft.replaceChildren();
-    draft.value = [draft.value.trimEnd(), "Why do I close the queue first?"].filter(Boolean).join(" ");
+    draft.value = [draft.value.trimEnd(), "Can I try again?"].filter(Boolean).join(" ");
     draft.focus();
   }
 });
@@ -311,7 +311,7 @@ document.addEventListener("submit", (event) => {
   setTimeout(() => {
     typing.remove();
     const reply = addMessage("in", "Tutor");
-    addBubble(reply, "in", "Good question. The queue closes first so the room knows the list of speakers is final.");
+    addBubble(reply, "in", "What have you tried so far?");
     reply.append(row);
     messages.scrollTop = messages.scrollHeight;
   }, 900);

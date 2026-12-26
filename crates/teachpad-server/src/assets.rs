@@ -64,30 +64,36 @@ impl UiFile {
 pub(crate) fn routes() -> Router<AppState> {
     Router::new()
         .route("/", get(page))
+        .route("/home", get(home))
         .route("/app.js", get(script))
         .route("/microphone.js", get(microphone))
         .route("/app.css", get(styles))
 }
 
-async fn page(State(state): State<AppState>) -> Response {
-    serve(&state.ui, UiFile::Page).await
+async fn home(State(mut state): State<AppState>) -> Response {
+    state.home = true;
+    page(State(state)).await
+}
+
+pub(crate) async fn page(State(state): State<AppState>) -> Response {
+    serve(&state, UiFile::Page).await
 }
 
 async fn script(State(state): State<AppState>) -> Response {
-    serve(&state.ui, UiFile::Script).await
+    serve(&state, UiFile::Script).await
 }
 
 async fn microphone(State(state): State<AppState>) -> Response {
-    serve(&state.ui, UiFile::Microphone).await
+    serve(&state, UiFile::Microphone).await
 }
 
 async fn styles(State(state): State<AppState>) -> Response {
-    serve(&state.ui, UiFile::Styles).await
+    serve(&state, UiFile::Styles).await
 }
 
 /// Answers with one UI file, or with a refusal when its source lacks it.
-async fn serve(source: &UiSource, file: UiFile) -> Response {
-    let bytes = match source {
+async fn serve(state: &AppState, file: UiFile) -> Response {
+    let bytes = match &state.ui {
         UiSource::Embedded => Embedded::get(file.name()).map(|found| found.data.into_owned()),
         UiSource::Folder(folder) => match read_file(folder, file).await {
             Ok(bytes) => Some(bytes),
@@ -99,6 +105,15 @@ async fn serve(source: &UiSource, file: UiFile) -> Response {
         },
     };
     match bytes {
+        Some(bytes) if file == UiFile::Page && (state.home || state.lesson.is_some()) => {
+            let head = if state.home {
+                "<head><meta name=\"teachpad-home\" content=\"library\">"
+            } else {
+                "<head><meta name=\"teachpad-lesson\" content=\"./lesson\">"
+            };
+            let html = String::from_utf8_lossy(&bytes).replacen("<head>", head, 1);
+            axum::response::Html(html).into_response()
+        }
         Some(bytes) => ([(header::CONTENT_TYPE, file.content_type())], bytes).into_response(),
         None => Refusal::FileMissing(file.name()).into_response(),
     }

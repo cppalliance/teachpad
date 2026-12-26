@@ -35,9 +35,9 @@ const EVENT_ROOM: usize = 64;
 /// use serde_json::json;
 ///
 /// let (session, _events) = Session::new();
-/// let receipt = session.apply("new_page", &json!({ "section_title": "Taking a Straw Poll" }))?;
+/// let receipt = session.apply("new_page", &json!({ "section_title": "Section title" }))?;
 /// assert_eq!(receipt, "Started page 1.");
-/// let receipt = session.apply("exposition", &json!({ "markdown": "The chair states the question." }))?;
+/// let receipt = session.apply("exposition", &json!({ "markdown": "An opening paragraph." }))?;
 /// assert_eq!(receipt, "Added exposition b1 to page 1.");
 /// # Ok::<(), teachpad_session::CommandError>(())
 /// ```
@@ -170,9 +170,9 @@ impl Session {
     /// session.apply("new_page", &json!({ "chapter_number": 3 }))?;
     /// let receipt = session.apply(
     ///     "pop_quiz",
-    ///     &json!({ "question": "What should the chair do first?", "options": [
-    ///         { "text": "Restate the question", "correct": true },
-    ///         { "text": "Count the room", "correct": false },
+    ///     &json!({ "question": "Which option?", "options": [
+    ///         { "text": "First option", "correct": true },
+    ///         { "text": "Second option", "correct": false },
     ///     ] }),
     /// )?;
     /// assert_eq!(receipt, "Added pop quiz b1 to page 1.");
@@ -326,11 +326,11 @@ impl Session {
     /// use teachpad_session::{Session, StudentEvent};
     ///
     /// let (session, mut events) = Session::new();
-    /// session.say("Why five columns?").await?;
+    /// session.say("Can you explain?").await?;
     /// let heard = events.recv().await;
     /// assert_eq!(
     ///     heard,
-    ///     Some(StudentEvent::UserMessage { text: "Why five columns?".to_owned() }),
+    ///     Some(StudentEvent::UserMessage { text: "Can you explain?".to_owned() }),
     /// );
     /// # Ok(())
     /// # }
@@ -374,9 +374,9 @@ impl Session {
     /// session.apply("new_page", &json!({}))?;
     /// session.apply(
     ///     "pop_quiz",
-    ///     &json!({ "question": "What should the chair do first?", "options": [
-    ///         { "text": "Restate the question", "correct": true },
-    ///         { "text": "Count the room", "correct": false },
+    ///     &json!({ "question": "Which option?", "options": [
+    ///         { "text": "First option", "correct": true },
+    ///         { "text": "Second option", "correct": false },
     ///     ] }),
     /// )?;
     /// let quiz = serde_json::from_str("\"b1\"")?;
@@ -420,9 +420,9 @@ impl Session {
     ///
     /// let (session, _events) = Session::new();
     /// session.apply("new_page", &json!({}))?;
-    /// session.apply("short_answer", &json!({ "question": "What does `std::move` do?" }))?;
+    /// session.apply("short_answer", &json!({ "question": "What does `x` represent?" }))?;
     /// let quiz = serde_json::from_str("\"b1\"")?;
-    /// session.answer_text(quiz, "It casts to an rvalue.").await?;
+    /// session.answer_text(quiz, "My answer.").await?;
     /// let receipt = session.apply(
     ///     "quiz_result",
     ///     &json!({ "quiz": "b1", "verdict": "correct", "feedback": "Exactly." }),
@@ -532,7 +532,7 @@ impl Session {
     /// use teachpad_session::{Session, StudentEvent};
     ///
     /// let (session, mut events) = Session::new();
-    /// let frame = serde_json::from_str(r#"{ "type": "say", "text": "Why five columns?" }"#)?;
+    /// let frame = serde_json::from_str(r#"{ "type": "say", "text": "Can you explain?" }"#)?;
     /// session.submit(frame).await?;
     /// assert!(matches!(events.recv().await, Some(StudentEvent::UserMessage { .. })));
     /// # Ok(())
@@ -712,9 +712,9 @@ impl fmt::Debug for Session {
 /// use teachpad_session::Session;
 ///
 /// let (session, mut events) = Session::new();
-/// session.say("Why five columns?").await?;
+/// session.say("Can you explain?").await?;
 /// let event = events.recv().await.expect("the session is alive");
-/// assert_eq!(event.to_model_text(), "Why five columns?");
+/// assert_eq!(event.to_model_text(), "Can you explain?");
 /// # Ok(())
 /// # }
 /// ```
@@ -919,20 +919,20 @@ mod tests {
         let (_, cursor) = read(&session, Version::ZERO);
 
         session
-            .say(" Why five columns? ")
+            .say(" Can you explain? ")
             .await
             .expect("a message with text is taken");
 
         assert_eq!(
             events.recv().await,
             Some(StudentEvent::UserMessage {
-                text: "Why five columns?".to_owned()
+                text: "Can you explain?".to_owned()
             }),
         );
         let (frames, _) = read(&session, cursor);
         assert_eq!(
             frames[0]["entries"],
-            json!([{ "kind": "user", "text": "Why five columns?", "at": NOW_MS }]),
+            json!([{ "kind": "user", "text": "Can you explain?", "at": NOW_MS }]),
         );
     }
 
@@ -1006,7 +1006,7 @@ mod tests {
     async fn a_frame_from_the_ui_takes_the_same_path() {
         let (session, mut events) = session_with_quizzes();
         let frames = [
-            json!({ "type": "say", "text": "Why five columns?" }),
+            json!({ "type": "say", "text": "Can you explain?" }),
             json!({ "type": "answer", "quiz": "b1", "picks": [0] }),
             json!({ "type": "answer", "quiz": "b2", "text": "Because." }),
             json!({ "type": "continue", "page": 1 }),
@@ -1024,7 +1024,7 @@ mod tests {
         assert_eq!(
             lines,
             [
-                "Why five columns?",
+                "Can you explain?",
                 "Quiz b1, attempt 1: chose A \"This\". Correct.",
                 "Quiz b2 (short answer), attempt 1: the student wrote \"Because.\"",
                 "The student pressed \"Continue to 3.3\" on page 1.",

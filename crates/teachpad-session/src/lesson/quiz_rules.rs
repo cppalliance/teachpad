@@ -408,9 +408,7 @@ mod tests {
         quiz.mark(Verdict::Incorrect, "Think again.".to_owned());
         assert_eq!(response_status(&quiz), ResponseStatus::Wrong);
 
-        quiz.record(
-            accept_text(&quiz, "Because of scope.").expect("a wrong answer may be retried"),
-        );
+        quiz.record(accept_text(&quiz, "Revised answer.").expect("a wrong answer may be retried"));
         quiz.mark(Verdict::Correct, "Exactly.".to_owned());
         assert_eq!(response_status(&quiz), ResponseStatus::Right);
         assert_eq!(accept_text(&quiz, "More."), Err(Fault::Solved));

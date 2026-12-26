@@ -16,18 +16,18 @@
 //! let (session, mut events) = Session::new();
 //!
 //! // A host writes a page and a chat message.
-//! session.apply("new_page", &json!({ "section_title": "Taking a Straw Poll" }))?;
-//! session.apply("exposition", &json!({ "markdown": "The chair states the question." }))?;
+//! session.apply("new_page", &json!({ "section_title": "Section title" }))?;
+//! session.apply("exposition", &json!({ "markdown": "An opening paragraph." }))?;
 //! session.assistant_message("Read this section, then ask me anything.");
 //!
 //! // A server sends the UI what changed, and passes in what the student does.
 //! let changes = session.changes_since(Version::ZERO);
 //! assert_eq!(changes.frames().len(), 2);
-//! session.say("Why five columns?").await?;
+//! session.say("Can you explain?").await?;
 //!
 //! // The host hears it, in a form ready for a model.
 //! let event = events.recv().await.ok_or("the session is alive")?;
-//! assert_eq!(event.to_model_text(), "Why five columns?");
+//! assert_eq!(event.to_model_text(), "Can you explain?");
 //! # Ok(())
 //! # }
 //! ```

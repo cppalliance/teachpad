@@ -7,8 +7,8 @@
 #
 # The third step is the one that shows the window works: the app prints its
 # address and serves its page before a window exists. The server logs
-# "socket opened" for each socket, and the page in the window opens the
-# first one. launch.ps1 is the same check for Windows.
+# "library requested" when the window runs the Home script.
+# launch.ps1 is the same check for Windows.
 #
 # Usage: launch.sh <command> [<argument> ...]
 #   launch.sh /Applications/TeachPad.app/Contents/MacOS/teachpad
@@ -66,13 +66,12 @@ grep -Fq 'src="/app.js"' "$logs/index.html" || fail "the page at $url does not l
 curl -sf --max-time 30 "${url}app.js" -o "$logs/app.js" || fail "${url}app.js did not answer"
 [ -s "$logs/app.js" ] || fail "${url}app.js is empty"
 
-# 3. The page in the window connects back. The two requests above open no
-# socket, so the first "socket opened" comes from the window. The app logs
+# 3. Only the window requests the catalog. The app logs
 # to its stderr, and xvfb-run sends the stderr of its command to stdout, so
 # the line is looked for in both.
 connected=""
 for _ in $(seq 1 "$limit"); do
-  if grep -Fq 'socket opened' "$logs/stderr.log" "$logs/stdout.log"; then
+  if grep -Fq 'library requested' "$logs/stderr.log" "$logs/stdout.log"; then
     connected=yes
     break
   fi

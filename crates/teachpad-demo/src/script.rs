@@ -1,4 +1,4 @@
-//! A sample script: a JSON list of steps to play into a session.
+//! A JSON list of steps to play into a session.
 
 use std::collections::BTreeSet;
 
@@ -8,33 +8,19 @@ use teachpad_session::BlockId;
 
 use crate::error::{Problem, ScriptError};
 
-/// The built-in sample script, as JSON text: a two-page lesson on taking a
-/// straw poll, with a wait for Continue between the pages.
-///
-/// # Examples
-///
-/// ```
-/// use teachpad_demo::{STRAW_POLL, Script};
-///
-/// let script = Script::parse(STRAW_POLL)?;
-/// # let _ = script;
-/// # Ok::<(), teachpad_demo::ScriptError>(())
-/// ```
-pub const STRAW_POLL: &str = include_str!("../../../samples/straw-poll.json");
-
-/// A sample script: a list of steps to play into a session.
+/// A list of steps to play into a session.
 ///
 /// A script is a JSON list, and each step is an object of one of these
 /// shapes:
 ///
-/// - `{ "tool": "pop_quiz", "args": { ... }, "as": "poll" }` is a page
+/// - `{ "tool": "pop_quiz", "args": { ... }, "as": "choice" }` is a page
 ///   command. `args` may be left out when the command takes none. The
 ///   optional `as` names the block the command adds, and a later step
-///   writes `"@poll"` where a quiz id goes.
+///   writes `"@choice"` where a quiz id goes.
 /// - `{ "assistant": "..." }`, `{ "notice": "..." }` and
 ///   `{ "suggestions": ["..."] }` write into the chat.
 /// - `{ "student": "..." }` is a message from the student, as if typed.
-/// - `{ "answer": { "quiz": "@poll", "picks": [1] } }` and
+/// - `{ "answer": { "quiz": "@choice", "picks": [1] } }` and
 ///   `{ "answer": { "quiz": "@essay", "text": "..." } }` answer a quiz for
 ///   the student.
 /// - `{ "wait": "continue" }` holds the script until the student presses
@@ -47,9 +33,9 @@ pub const STRAW_POLL: &str = include_str!("../../../samples/straw-poll.json");
 ///
 /// let script = Script::parse(
 ///     r#"[
-///         { "tool": "new_page", "args": { "section_title": "Taking a Straw Poll" } },
-///         { "tool": "short_answer", "args": { "question": "Why five columns?" }, "as": "why" },
-///         { "answer": { "quiz": "@why", "text": "To show how strong each view is." } },
+///         { "tool": "new_page", "args": { "section_title": "Section title" } },
+///         { "tool": "short_answer", "args": { "question": "Can you explain?" }, "as": "why" },
+///         { "answer": { "quiz": "@why", "text": "Here is my explanation." } },
 ///         { "tool": "quiz_result",
 ///           "args": { "quiz": "@why", "verdict": "correct", "feedback": "Exactly." } }
 ///     ]"#,
@@ -63,6 +49,31 @@ pub struct Script {
 }
 
 impl Script {
+    /// Give the live tutor context while a packaged website draws the lesson.
+    ///
+    /// ```
+    /// use teachpad_demo::Script;
+    /// let script = Script::companion("Section title", "Ask for a second example.");
+    /// ```
+    #[must_use]
+    pub fn companion(title: &str, notes: &str) -> Self {
+        Self {
+            steps: vec![
+                Step::Command {
+                    tool: "new_page".into(),
+                    args: serde_json::json!({"section_title": title}),
+                    name: None,
+                },
+                Step::Command {
+                    tool: "exposition".into(),
+                    args: serde_json::json!({"markdown": notes}),
+                    name: None,
+                },
+                Step::Assistant(crate::wording::WELCOME.into()),
+            ],
+        }
+    }
+
     /// Reads a script from JSON text.
     ///
     /// # Errors
@@ -77,11 +88,11 @@ impl Script {
     /// ```
     /// use teachpad_demo::Script;
     ///
-    /// let error = Script::parse(r#"[{ "answer": { "quiz": "@poll", "picks": [0] } }]"#)
-    ///     .expect_err("no step names a block `poll`");
+    /// let error = Script::parse(r#"[{ "answer": { "quiz": "@choice", "picks": [0] } }]"#)
+    ///     .expect_err("no step names a block `choice`");
     /// assert_eq!(
     ///     error.to_string(),
-    ///     "step 1 uses `@poll`, which no earlier step names with `as`",
+    ///     "step 1 uses `@choice`, which no earlier step names with `as`",
     /// );
     /// ```
     pub fn parse(json: &str) -> Result<Self, ScriptError> {
@@ -322,14 +333,14 @@ mod tests {
     fn a_script_holds_one_step_of_each_shape() {
         let script = json!([
             { "tool": "new_page" },
-            { "tool": "pop_quiz", "args": { "question": "Which?" }, "as": "poll" },
+            { "tool": "pop_quiz", "args": { "question": "Which?" }, "as": "choice" },
             { "assistant": "Read this section." },
             { "notice": "**Milestone 2 unlocked**" },
             { "suggestions": ["Take the quiz"] },
-            { "student": "Why five columns?" },
-            { "answer": { "quiz": "@poll", "picks": [1] } },
+            { "student": "Can you explain?" },
+            { "answer": { "quiz": "@choice", "picks": [1] } },
             { "answer": { "quiz": "b7", "text": "Because." } },
-            { "tool": "quiz_result", "args": { "quiz": "@poll" } },
+            { "tool": "quiz_result", "args": { "quiz": "@choice" } },
             { "wait": "continue" },
         ]);
         let parsed = Script::parse(&script.to_string()).expect("the script parses");
@@ -345,14 +356,14 @@ mod tests {
                 Step::Command {
                     tool: "pop_quiz".to_owned(),
                     args: json!({ "question": "Which?" }),
-                    name: Some("poll".to_owned()),
+                    name: Some("choice".to_owned()),
                 },
                 Step::Assistant("Read this section.".to_owned()),
                 Step::Notice("**Milestone 2 unlocked**".to_owned()),
                 Step::Suggestions(vec!["Take the quiz".to_owned()]),
-                Step::Student("Why five columns?".to_owned()),
+                Step::Student("Can you explain?".to_owned()),
                 Step::Answer {
-                    quiz: QuizRef::Name("poll".to_owned()),
+                    quiz: QuizRef::Name("choice".to_owned()),
                     answer: Answer::Picks(vec![1]),
                 },
                 Step::Answer {
@@ -361,18 +372,12 @@ mod tests {
                 },
                 Step::Command {
                     tool: "quiz_result".to_owned(),
-                    args: json!({ "quiz": "@poll" }),
+                    args: json!({ "quiz": "@choice" }),
                     name: None,
                 },
                 Step::Wait(Wait::Continue),
             ],
         );
-    }
-
-    #[test]
-    fn the_built_in_sample_parses() {
-        let script = Script::parse(STRAW_POLL).expect("the built-in sample parses");
-        assert!(script.steps.contains(&Step::Wait(Wait::Continue)));
     }
 
     #[test]
@@ -417,8 +422,8 @@ mod tests {
                 "step 1 answers with neither picks alone nor text alone",
             ),
             (
-                json!([{ "answer": { "quiz": "poll", "picks": [0] } }]),
-                "step 1 points at the quiz `poll`, which is neither a block id nor an `@name`",
+                json!([{ "answer": { "quiz": "choice", "picks": [0] } }]),
+                "step 1 points at the quiz `choice`, which is neither a block id nor an `@name`",
             ),
         ];
         for (script, expected) in cases {
@@ -430,18 +435,18 @@ mod tests {
     fn a_name_is_given_once_and_used_only_after() {
         let quiz = |name: &str| json!({ "tool": "pop_quiz", "as": name });
         assert_eq!(
-            problem_of(&json!([{ "answer": { "quiz": "@poll", "picks": [0] } }, quiz("poll")])),
-            "step 1 uses `@poll`, which no earlier step names with `as`",
+            problem_of(&json!([{ "answer": { "quiz": "@choice", "picks": [0] } }, quiz("choice")])),
+            "step 1 uses `@choice`, which no earlier step names with `as`",
         );
         assert_eq!(
             problem_of(
-                &json!([quiz("poll"), { "tool": "quiz_result", "args": { "quiz": "@essay" } }])
+                &json!([quiz("choice"), { "tool": "quiz_result", "args": { "quiz": "@essay" } }])
             ),
             "step 2 uses `@essay`, which no earlier step names with `as`",
         );
         assert_eq!(
-            problem_of(&json!([quiz("poll"), quiz("poll")])),
-            "step 2 names its block `poll`, and an earlier step took that name",
+            problem_of(&json!([quiz("choice"), quiz("choice")])),
+            "step 2 names its block `choice`, and an earlier step took that name",
         );
     }
 }

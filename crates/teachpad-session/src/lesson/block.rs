@@ -470,10 +470,10 @@ mod tests {
     #[test]
     fn a_tip_keeps_its_title_and_a_milestone_keeps_its_number() {
         let tip = Callout::try_from(args::<command::Tip>(
-            json!({ "markdown": "Watch the clock.", "title": "Chair's Tip" }),
+            json!({ "markdown": "Watch the clock.", "title": "Quick tip" }),
         ))
         .expect("the tip is valid");
-        assert_eq!(tip.title.as_deref(), Some("Chair's Tip"));
+        assert_eq!(tip.title.as_deref(), Some("Quick tip"));
         assert_eq!(tip.number, None);
         let milestone = Callout::try_from(args::<command::Milestone>(
             json!({ "number": 2, "markdown": "Finish the essay." }),
@@ -494,9 +494,9 @@ mod tests {
     #[test]
     fn a_bar_takes_the_accent_tone_unless_it_names_another() {
         let chart = BarChart::new(
-            args(json!({ "caption": "A poll", "bars": [
-                { "label": "SF", "value": 10 },
-                { "label": "N", "value": 2.5, "tone": "neutral" },
+            args(json!({ "caption": "Totals", "bars": [
+                { "label": "A", "value": 10 },
+                { "label": "B", "value": 2.5, "tone": "neutral" },
             ] })),
             "3.1".to_owned(),
         )
@@ -509,7 +509,7 @@ mod tests {
     #[test]
     fn a_bar_chart_checks_its_bars() {
         let none = BarChart::new(
-            args(json!({ "caption": "A poll", "bars": [] })),
+            args(json!({ "caption": "Totals", "bars": [] })),
             "1".to_owned(),
         );
         assert_eq!(
@@ -522,7 +522,7 @@ mod tests {
             })
         );
         let negative = BarChart::new(
-            args(json!({ "caption": "A poll", "bars": [{ "label": "A", "value": -1 }] })),
+            args(json!({ "caption": "Totals", "bars": [{ "label": "A", "value": -1 }] })),
             "1".to_owned(),
         );
         assert_eq!(
@@ -532,7 +532,7 @@ mod tests {
             })
         );
         let unnamed = BarChart::new(
-            args(json!({ "caption": "A poll", "bars": [{ "label": "", "value": 1 }] })),
+            args(json!({ "caption": "Totals", "bars": [{ "label": "", "value": 1 }] })),
             "1".to_owned(),
         );
         assert_eq!(unnamed, Err(Flaw::Empty { field: "label" }));
@@ -557,14 +557,10 @@ mod tests {
     #[test]
     fn a_tree_keeps_a_node_with_two_parents_as_one_label() {
         let made = tree(
+            json!([["Root"], ["Left", "Right"], ["One", "Shared", "Three"]]),
             json!([
-                ["expression"],
-                ["glvalue", "rvalue"],
-                ["lvalue", "xvalue", "prvalue"]
-            ]),
-            json!([
-                { "from": "glvalue", "to": "xvalue" },
-                { "from": "rvalue", "to": "xvalue" },
+                { "from": "Left", "to": "Shared" },
+                { "from": "Right", "to": "Shared" },
             ]),
         )
         .expect("the tree is valid");
@@ -661,7 +657,7 @@ mod tests {
     fn a_block_travels_with_its_id_and_its_kind() {
         let body = Body::Callout(
             Callout::try_from(args::<command::Tip>(
-                json!({ "markdown": "Keep your eye on the timebox.", "title": "Chair's Tip" }),
+                json!({ "markdown": "Check your work.", "title": "Quick tip" }),
             ))
             .expect("the tip is valid"),
         );
@@ -673,8 +669,8 @@ mod tests {
                 "id": "b2",
                 "kind": "callout",
                 "variant": "tip",
-                "title": "Chair's Tip",
-                "markdown": "Keep your eye on the timebox.",
+                "title": "Quick tip",
+                "markdown": "Check your work.",
             }),
         );
     }

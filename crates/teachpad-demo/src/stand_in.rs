@@ -123,7 +123,7 @@ mod tests {
     async fn a_message_gets_the_typing_dots_and_then_the_fixed_reply() {
         let (session, mut events) = session();
         session
-            .say("Why five columns?")
+            .say("Can you explain?")
             .await
             .expect("the message is taken");
         let message = next(&mut events).await;
@@ -156,7 +156,7 @@ mod tests {
         assert_eq!(
             chat_lines(&session),
             [
-                "user: Why five columns?",
+                "user: Can you explain?",
                 "assistant: I am a stand-in. A real tutor answers here once Runvil is connected.",
             ],
         );
@@ -169,9 +169,9 @@ mod tests {
             ("new_page", json!({})),
             (
                 "pop_quiz",
-                json!({ "question": "What should the chair do first?", "options": [
-                    { "text": "Restate the question", "correct": true },
-                    { "text": "Count the room", "correct": false },
+                json!({ "question": "Which option?", "options": [
+                    { "text": "First option", "correct": true },
+                    { "text": "Second option", "correct": false },
                 ] }),
             ),
             ("continue_button", json!({ "label": "Continue to 3.3" })),
@@ -201,7 +201,7 @@ mod tests {
         assert_eq!(
             chat_lines(&session)[1..],
             [
-                "notice: **Sent to the tutor:** Quiz b1, attempt 1: chose B \"Count the room\". \
+                "notice: **Sent to the tutor:** Quiz b1, attempt 1: chose B \"Second option\". \
                  Incorrect.",
                 "notice: **Sent to the tutor:** The student pressed \"Continue to 3.3\" on page 1.",
                 "notice: **Sent to the tutor:** The student asked for the last reply again.",
@@ -232,7 +232,7 @@ mod tests {
         assert_eq!(block(&session)["feedback"], json!(wording::FIRST_TRY));
 
         session
-            .answer_text(quiz, "Because of the columns.")
+            .answer_text(quiz, "A second attempt.")
             .await
             .expect("a wrong answer may be retried");
         let second = next(&mut events).await;
@@ -245,7 +245,7 @@ mod tests {
                 "notice: **Sent to the tutor:** Quiz b1 (short answer), attempt 1: the student \
                  wrote \"Because.\"",
                 "notice: **Sent to the tutor:** Quiz b1 (short answer), attempt 2: the student \
-                 wrote \"Because of the columns.\"",
+                 wrote \"A second attempt.\"",
             ],
         );
     }

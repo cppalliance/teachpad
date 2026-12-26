@@ -24,7 +24,7 @@ todos:
     content: "teachpad-session, part three: the Session handle, chat, frames, version and cursor, student events. See Steps."
     status: completed
   - id: demo
-    content: "teachpad-demo: the script player, the stand-in host, the two samples and the frames fixture. See Steps."
+    content: "teachpad-demo: the script player, the stand-in host, the protocol tests. See Steps."
     status: completed
   - id: server
     content: "teachpad-server: bind and serve, routes, guards, the socket, the embedded UI and the serve example. See Steps."
@@ -56,7 +56,7 @@ isProject: false
 
 This plan is written for a reader who starts from this file alone.
 
-- **What it is:** TeachPad is a learning companion. A textbook page sits on the left and a tutor chat on the right. A model will later fill the page through tool calls. This plan builds the app with a sample script and a stand-in tutor in the model's place.
+- **What it is:** TeachPad is a learning companion. A textbook page sits on the left and a tutor chat on the right. A model will later fill the page through tool calls. This plan builds the app with a caller-supplied script and a stand-in tutor in the model's place.
 - **Where things stand:** only the design exists. `teachpad/` holds two design files, and every step below is still to do. The design files were written before the web rulebooks were applied, and the `design-markup` step brings them in line.
 - **How to run it:** read this whole file, then do the steps in order. Each step lists what it uses, what to read first, what to do and when it is done. Mark a step's todo done when its commit lands, and add every design change to the log at the bottom.
 - **Workshop is the model to copy.** Runvil Workshop, in `runvil-workshop/`, is this team's desktop app with the same architecture. Each step names the Workshop files to read. Copy the pattern and leave Workshop's own features behind: the gateway, plugins, registry, updater, custom title bar and health polling.
@@ -102,7 +102,7 @@ The user settled these over many rounds. Keep them.
 [teachpad/design/page-contact-sheet.html](teachpad/design/page-contact-sheet.html) and [teachpad/design/chat-panel.html](teachpad/design/chat-panel.html) are the design, and the app must match them.
 
 - **Look:** the CSS lives in separate files, one beside each component in `ui/src`. The design files link those same files and the app bundles them, so the look has one home and an edit shows in both. A test checks that each design file links every CSS file on its side. The icons stay in each design file's sprite, where a browser opening the file from disk can reach them, and `ui/build.mjs` reads them from there.
-- **Markup:** `samples/contact-sheet.json` reproduces the page file and the chat file's live panel, state for state. Tests compare what the app draws with the HTML, element by element: the same tags and classes in the same order, plus the `type`, `disabled`, `checked`, `aria-pressed` and `aria-hidden` attributes. The chat file's other labeled states are reached by driving the panel in the test.
+- **Markup:** Test frames reproduce the page and chat states. Tests compare what the app draws with the HTML, element by element: the same tags and classes in the same order, plus the `type`, `disabled`, `checked`, `aria-pressed` and `aria-hidden` attributes. The chat file's other labeled states are reached by driving the panel in the test.
 - **Rules:** both files follow the HTML and CSS rulebook, and so does everything the app draws. One set of checks, in `ui/test/helpers/html-rules.mjs`, runs over the two files and over the app's page.
 - **Every state has a sample.** Each state the app can draw appears on a sheet. The two exceptions are the status area under a free-text box, which is shown once and reused under the other two boxes, and the top of a later page, which is the opener's top with the chapter title hidden from view.
 - **By eye:** at the end, the app and the two files are screenshotted side by side at the same width.
@@ -120,7 +120,7 @@ None of this is set in stone. The quiz rules, the wording, the look and the comm
 - **Wording has two homes.** Fixed text the student reads (box titles, button labels, "Not quite") is in `ui/src/wording.ts`. Text the model reads (receipts, refusals, reports of student actions) is in one `wording.rs` in each Rust crate that writes it.
 - **Look sits in the CSS files**, one beside each component. The design files and the app both read them, so restyling a component is an edit to one file. Every color is a token in `tokens.css`, so a palette change is an edit there, and a test keeps its contrast.
 - **Commands are cheap to add or reshape.** A command is an args struct and one arm of the fold, and most new elements reuse an existing block kind. Formats change freely: lesson state lives in memory, so every run starts from the current shapes.
-- **Sample scripts are JSON**, so a new page can be tried by editing a file and replaying it.
+- **Scripts are JSON**, so a new page can be tried by editing a file and replaying it.
 
 The repo's `AGENTS.md` states the standing rules, so later work follows them: built to change, match the design, the UI import rule, comments only for a non-obvious why, and the four rulebooks.
 
@@ -128,7 +128,7 @@ The repo's `AGENTS.md` states the standing rules, so later work follows them: bu
 
 ```mermaid
 flowchart LR
-  Script["Sample script"] -->|"tool + args"| Apply["Session.apply"]
+  Script["JSON script"] -->|"tool + args"| Apply["Session.apply"]
   Tools["Tool calls later"] -.->|"same shape"| Apply
   Apply -->|"fold"| Lesson["Lesson state"]
   Lesson -->|"page frame"| Ws["/ws socket"]
@@ -244,11 +244,10 @@ teachpad/
   design/      page-contact-sheet.html  chat-panel.html  scratch/ (renders, ignored by git)
   crates/
     teachpad-session/   the lesson model, quiz rules, chat, frames and the Session handle
-    teachpad-demo/      sample script player and stand-in host
+    teachpad-demo/      script player and stand-in host
     teachpad-server/    Axum router, /ws, embedded UI, bind and serve
     teachpad-desktop/   the Tauri binary, named teachpad
   ui/          TypeScript and esbuild, with each component's CSS beside it
-  samples/     contact-sheet.json  contact-sheet.frames.json  straw-poll.json
 ```
 
 - `teachpad-server` and `teachpad-demo` each build on `teachpad-session` and stay independent of each other. `teachpad-desktop` uses all three, and the `serve` example in the server crate reaches the demo as a dev-dependency.
@@ -272,7 +271,7 @@ Each command is a serde struct with doc comments written for a model to read. Mo
   - `tree_diagram` - `caption`, `rows` of labels, `edges` between labels.
   - `timeline` - `stops` (label, note).
 - **Blue, information**
-  - `tip` - `markdown`, optional `title` such as "Chair's Tip".
+  - `tip` - `markdown`, optional `title` such as "Quick tip".
   - `key_idea` - `markdown`.
   - `remember` - `markdown`.
 - **Yellow, personal**
@@ -353,18 +352,18 @@ Server to UI, a `page` frame (one whole page) and a `chat` frame (the whole chat
 
 ```json
 { "type": "page", "page_count": 2, "page": {
-    "number": 1, "chapter_number": 3, "chapter_title": "Chairing a WG21 Room",
-    "section_number": "3.2", "section_title": "Taking a Straw Poll", "chapter_opener": true,
+    "number": 1, "chapter_number": 3, "chapter_title": "Chapter title",
+    "section_number": "3.2", "section_title": "Section title", "chapter_opener": true,
     "blocks": [
-      { "id": "b1", "kind": "exposition", "markdown": "The chair states the question clearly." },
-      { "id": "b2", "kind": "callout", "variant": "tip", "title": "Chair's Tip", "markdown": "Keep your eye on the timebox." },
-      { "id": "b3", "kind": "choice_quiz", "question": "What should the chair do first?", "multiple": false,
+      { "id": "b1", "kind": "exposition", "markdown": "An opening paragraph." },
+      { "id": "b2", "kind": "callout", "variant": "tip", "title": "Quick tip", "markdown": "Check your work." },
+      { "id": "b3", "kind": "choice_quiz", "question": "Which option?", "multiple": false,
         "status": "open", "attempts": 1, "missing": false,
-        "options": [ { "text": "Restate the question", "state": "open", "checked": false },
-                     { "text": "Count the room", "state": "disabled", "checked": false } ],
-        "feedback": ["Counting comes after the room knows the question."] }
+        "options": [ { "text": "First option", "state": "open", "checked": false },
+                     { "text": "Second option", "state": "disabled", "checked": false } ],
+        "feedback": ["Try again."] }
     ],
-    "footnotes": ["Straw polls are non-binding."],
+    "footnotes": ["A footnote."],
     "continue_label": "Continue to 3.3", "continue_pressed": false } }
 ```
 
@@ -372,23 +371,23 @@ Server to UI, a `page` frame (one whole page) and a `chat` frame (the whole chat
 { "type": "chat", "state": "awaiting_input", "suggestions": ["Take the quiz"],
   "entries": [
     { "kind": "assistant", "text": "Read this section, then try the quiz.", "at": 1795300000000 },
-    { "kind": "user", "text": "Why five columns?", "at": 1795300060000 },
+    { "kind": "user", "text": "Can you explain?", "at": 1795300060000 },
     { "kind": "notice", "text": "**Milestone 2 unlocked** - Section 2.2 is ready", "at": 1795300090000 } ] }
 ```
 
 UI to server, the student frames:
 
 ```json
-{ "type": "say", "text": "Why five columns?" }
+{ "type": "say", "text": "Can you explain?" }
 { "type": "answer", "quiz": "b3", "picks": [1] }
-{ "type": "answer", "quiz": "b9", "text": "It casts to an rvalue." }
+{ "type": "answer", "quiz": "b9", "text": "My answer." }
 { "type": "continue", "page": 1 }
 { "type": "regenerate" }
 ```
 
 - **Option states:** `open`, `disabled` (a wrong pick, drawn with "Not quite") and `right` (drawn with the Correct tag). `checked` says which boxes stay ticked. A quiz's `status` is `open` or `solved`, and `missing` is true when a multiple-select attempt left a right option unpicked.
 - **Free-text boxes:** a `response_quiz` block has a `variant` (`short_answer`, `short_essay` or `try_it`), a `status` (`open`, `submitted`, `right` or `wrong`), the `answer` as sent, and the tutor's `feedback`.
-- **Contract, pinned from both sides:** `protocol.ts` has a Zod schema for each frame and block kind, and the TypeScript types are derived from the schemas. A frame that fails its schema is dropped with one warning that names the failing field. The frames file for the contact-sheet sample and a fixture of the student frames are each checked by the Rust tests and by the UI tests, so a field renamed on one side fails a test on the other. Workshop's [runvil-workshop/crates/workshop/ui/test/workshop-wire-fixtures.mjs](runvil-workshop/crates/workshop/ui/test/workshop-wire-fixtures.mjs) is the pattern.
+- **Contract, pinned from both sides:** `protocol.ts` has a Zod schema for each frame and block kind, and the TypeScript types are derived from the schemas. A frame that fails its schema is dropped with one warning that names the failing field. The Rust and UI tests share a student-frame fixture, so a field renamed on one side fails a test on the other. Workshop's [runvil-workshop/crates/workshop/ui/test/workshop-wire-fixtures.mjs](runvil-workshop/crates/workshop/ui/test/workshop-wire-fixtures.mjs) is the pattern.
 
 ## Chat interface
 
@@ -405,8 +404,8 @@ Back from the student, as `StudentEvent` values on one bounded channel: `UserMes
 
 Each event has one plain-text form, written for the model and kept in the session crate's `wording.rs`:
 
-- `Quiz b7, attempt 1: chose B "Count the room". Incorrect.`
-- `Quiz b9 (short answer), attempt 1: the student wrote "It casts to an rvalue."`
+- `Quiz b7, attempt 1: chose B "Second option". Incorrect.`
+- `Quiz b9 (short answer), attempt 1: the student wrote "My answer."`
 - `The student pressed "Continue to 3.3" on page 1.`
 - `The student asked for the last reply again.`
 
@@ -428,7 +427,7 @@ Each event has one plain-text form, written for the model and kept in the sessio
 - `tauri.conf.json` has an empty window list and the icon list, as in Workshop's. Everything the page does goes through the server's socket, so Tauri's page API stays switched off and the window gets the default grant.
 - Outside links open in the system browser, with the policy and tests of [runvil-workshop/crates/workshop/desktop/src/navigation.rs](runvil-workshop/crates/workshop/desktop/src/navigation.rs).
 - Everything that can fail at startup (reading the script, binding the listener) runs before the window opens and is reported with its chain of causes.
-- It plays the script named by its first argument, or the built-in straw poll sample, and prints its URL.
+- It plays an explicitly supplied script and prints its URL.
 - The crate is `teachpad-desktop`, and its binary is named `teachpad`. It is a library whose `run()` sits in a module of its own, plus a thin `main.rs` that returns an exit code, the shape Tauri's mobile targets use.
 
 ## UI
@@ -464,20 +463,19 @@ The script player and the stand-in host in `crates/teachpad-demo` stand where th
 
 A script is a JSON list of steps. Each step is one of:
 
-- `{ "tool": "pop_quiz", "args": { ... }, "as": "poll" }` - a page command. The optional `as` names the block it creates, and a later step writes `"@poll"` wherever a quiz id goes.
+- `{ "tool": "pop_quiz", "args": { ... }, "as": "choice" }` - a page command. The optional `as` names the block it creates, and a later step writes `"@choice"` wherever a quiz id goes.
 - `{ "assistant": "..." }`, `{ "notice": "..." }`, `{ "suggestions": ["..."] }` - the chat functions.
 - `{ "student": "..." }` - a student message, as if typed.
-- `{ "answer": { "quiz": "@poll", "picks": [1] } }` or `{ "answer": { "quiz": "@essay", "text": "..." } }` - a student answer.
+- `{ "answer": { "quiz": "@choice", "picks": [1] } }` or `{ "answer": { "quiz": "@essay", "text": "..." } }` - a student answer.
 - `{ "wait": "continue" }` - pause until the student presses Continue.
 
 How it behaves:
 
 - The player plays steps a quarter second apart, so the page builds block by block. Tests and screenshots play with zero delay. A refused step stops the script and names the step.
-- The player takes the events its own scripted steps cause, so a sample's chat shows exactly what the script wrote.
+- The player takes the events its own scripted steps cause, so the chat shows exactly what the script wrote.
 - The stand-in answers a live student message with the typing dots and then one fixed reply, such as "I am a stand-in. A real tutor answers here once Runvil is connected." It shows a live quiz attempt or a press of Regenerate as a notice that starts "Sent to the tutor:" and holds the exact text the model will be sent.
 - A live press of Continue wakes a waiting script. With the script finished, the stand-in shows it as a notice too.
-- `samples/contact-sheet.json` reproduces the two design files state for state, on one page. `samples/straw-poll.json` is a two-page lesson with a wait for Continue between the pages, built from the design file's sample text, and it is the script the app plays by default.
-- `samples/contact-sheet.frames.json` holds the frames the app sends for the contact-sheet sample. A Rust test fails when the file is stale, and rewrites it when `TEACHPAD_UPDATE_FIXTURES=1` is set.
+- [TeachPad lessons](https://github.com/cppalliance/teachpad-lessons) maintains the example scripts separately. The UI tests create synthetic frames for the design comparisons.
 
 ## Steps
 
@@ -505,7 +503,7 @@ flowchart TD
 ```
 
 - Each step ends with its checks passing and one commit on `master`.
-- The design is finished before the sample is written, and the Rust side is finished before the UI starts. Every UI step then has the final design files, the CSS files, the exact frames the app sends and a running `serve` example to look at.
+- The design is finished before the fixtures are written, and the Rust side is finished before the UI starts. Every UI step then has the final design files, the CSS files, the exact frames the app sends and a running `serve` example to look at.
 - `desktop` comes before the UI steps on purpose: it proves the Tauri window, the server start and the first long build while the page is still a placeholder.
 - Two pairs can run side by side: the three design steps beside `lesson`, `quiz` and `session`, and `ui-chat` beside `ui-page` and `ui-quiz`. The rest runs in order, since cargo builds share one target folder and commits share one index.
 
@@ -622,13 +620,11 @@ flowchart TD
 ### 8. demo
 
 - **Uses:** `session` and `design-states`.
-- **Do**, in `crates/teachpad-demo` and `samples/`:
+- **Do**, in `crates/teachpad-demo`:
   1. The script types and the player, as described under "Demo".
   2. The stand-in host, and one plain async `run` function that plays a script and then serves live events until its caller drops it or the event stream ends. It spawns nothing, so its caller picks the runtime, and it holds nothing that needs a clean close.
-  3. `samples/contact-sheet.json`, written against the finished design files, with scripted answers and `quiz_result` steps that reach every quiz state on the sheet.
-  4. `samples/straw-poll.json`, with correct lesson text, embedded as the default script.
-  5. `samples/contact-sheet.frames.json` and its test.
-- **Tests**, on paused time: the player (names with `as`, the wait for Continue, a refused step), the stand-in's reply and notices, and in `tests/it/main.rs` the frames file.
+  3. Use small test scripts to exercise scripted answers and quiz results.
+- **Tests**, on paused time: the player (names with `as`, the wait for Continue, a refused step), the stand-in's reply and notices, and in `tests/it/main.rs` the resulting page and chat frames.
 - **Done when:** `cargo test -p teachpad-demo` and clippy pass.
 
 ### 9. server
@@ -664,7 +660,7 @@ flowchart TD
   5. `main.ts`: build both panes, then open the socket.
   6. `test/helpers/boot.mjs` (jsdom, the built bundle, a scripted socket, and fakes for the clock, the clipboard and `IntersectionObserver`) and `test/helpers/skeleton.mjs`, which turns an element into its tags, classes and compared attributes, skips `data-sheet` and sees through `data-sheet-wrap`.
   7. The import test: the import rule and a refusal of any `index.ts`.
-- **Tests:** every frame in the frames file passes its schema and goes through the app, a frame missing a field is dropped with one warning that names the field, each frame the socket sends equals its entry in the student-frames fixture, the import test, and the `html-rules` checks on the shell before its first page arrives.
+- **Tests:** each test frame passes its schema and goes through the app, a frame missing a field is dropped with one warning that names the field, each frame the socket sends equals its entry in the student-frames fixture, the import test, and the `html-rules` checks on the shell before its first page arrives.
 - **Done when:** `npm run check` passes.
 
 ### 12. ui-page
@@ -678,7 +674,7 @@ flowchart TD
   4. The renderers for exposition, callout, bar chart, tree diagram, timeline, progress and success. Each chart's SVG has `role="img"` and a label written from its caption and data. Quiz blocks draw in the next step.
   5. Bring the design file's hand-written samples in line with what markdown and the highlighter produce: the code sample gets a `code` element inside `pre` and the highlighter's coloring in the five token colors, list lead-ins become emphasis, and the sample link takes the attributes and hidden note the renderer writes. Log each change.
 - **Tests:** a markup test for each labeled element on the sheet apart from the quizzes, the scroll-cue sample against the app's viewport, the paging and button rules, Continue sending its fixture frame, the heading rules (one `h1`, the hidden title of a later page, a `###` that follows the `h1`), a markdown table and link, and the `html-rules` checks on the drawn page.
-- **Done when:** `npm run check` passes, and the contact-sheet sample in the `serve` example looks like the design file apart from the quizzes.
+- **Done when:** `npm run check` passes, and the page drawn from test frames looks like the design file apart from the quizzes.
 
 ### 13. ui-quiz
 
@@ -699,8 +695,8 @@ flowchart TD
 - **Uses:** every step.
 - **Do:**
   1. Run every check under "Checks".
-  2. Serve `samples/contact-sheet.json` with zero delay and screenshot the app in a tall window. Screenshot the two design files at the same widths. Compare region by region and fix what differs, or log a design change when the app is right.
-  3. Start the desktop app with the straw poll sample and drive it in a browser on its URL: send a message and see the blue bubble, the dots and the fixed reply, answer the pop quiz wrong and then right and see the wrong pick disabled and two notices with the text for the model, press Continue and see page 2, then page back and forward.
+  2. Serve a local script covering the design states with zero delay and screenshot the app in a tall window. Screenshot the two design files at the same widths. Compare region by region and fix what differs, or log a design change when the app is right.
+  3. Start the desktop app with a two-page script and drive it in a browser on its URL: send a message and see the blue bubble, the dots and the fixed reply, answer the pop quiz wrong and then right and see the wrong pick disabled and two notices with the text for the model, press Continue and see page 2, then page back and forward.
   4. Walk the same app by keyboard alone: Tab reaches every control in reading order, each one shows its focus ring, and Enter submits a quiz and sends a message.
   5. Screenshot the desktop window.
   6. Mark the todos done and write the final report: what was built, how to run it, every design change with its reason, and anything left open.
@@ -737,7 +733,7 @@ flowchart TD
 - Footnotes and the tree diagram are in this build (confidence: medium - they are in the design files, so the app needs them to match).
 - The look lives in separate CSS files, one beside each component, linked by the design files and bundled by the app (confidence: high - one home for the look, and the user's call).
 - The design files stay openable from disk by double-click, with the icons inside each file (confidence: high - the user chose this over serving them from the app).
-- The known design changes land before the sample is written (confidence: high - the sample and the frames fixture are then written once, against the final design).
+- Settle design changes before writing the frame fixtures so they match the final markup.
 - Command schemas wait for the Runvil wiring plan (confidence: medium - their first reader is the Runvil adapter, and the trials will reshape the commands first).
 - Tutor replies arrive whole in this build (confidence: medium - streaming joins later as one more frame and one more function).
 - The page judges each multiple-choice attempt at once from an answer key held in Rust, hides the right answer on a wrong attempt, and reports every attempt to the model (confidence: medium - the student hears back at once and the model still sees every wrong answer).
@@ -745,7 +741,7 @@ flowchart TD
 - Multiple select is a `multiple` flag on `pop_quiz`, with a first rule that mirrors single choice (confidence: medium - it gives the trials something to test, and the rule itself is a first guess).
 - Students page back and forward with the page-end buttons, as in the design (confidence: medium - a control at the top of the page can join in both places if trials ask for one).
 - The split is half and half with the chat capped at 520px (confidence: medium - it matches the renders and is one rule in `layout.css`).
-- Started on its own, the app plays the straw poll sample (confidence: medium - a first launch should show a lesson).
+- Startup behavior was superseded by the [lesson library plan](2026-12-26-2-lesson-library.plan.md).
 - Lean repo start: lints, toolchain, formatting and license now. The rulebook's CI loop, `cargo deny`, `cargo audit` and git hooks come once the repo has a GitHub remote (confidence: medium - the repo is local-only today, and those tools are yet to be installed here).
 - The design files' system font stack stays for now (confidence: medium - it is what the user approved, and bundled fonts are a later choice with Julio, who will own the stylesheet).
 - Code highlighting uses highlight.js mapped onto the design's five token colors, where Workshop uses Shiki (confidence: medium - smaller and synchronous).
@@ -829,7 +825,7 @@ This plan had no copy in the repository while it ran. Its commits name it by the
 
 - The page column of the app and of the design file have the same layout. Lines of text land within one pixel of each other.
 - The markup tests compare tags, classes, attributes and text. The app draws the same markup as the design files for every page element, all 13 quiz samples, the live chat panel and each labeled chat state.
-- The desktop app played the straw poll lesson and was driven in Chrome on its address: a message with the typing dots and the fixed reply, a wrong pick, the right pick, the two notices with the exact text for a model, Continue, and the page buttons.
+- The desktop app played a two-page lesson and was driven in Chrome on its address: a message with the typing dots and the fixed reply, a wrong pick, the right pick, the two notices with the exact text for a model, Continue, and the page buttons.
 - By keyboard alone, Tab reaches every control in reading order, each control shows a focus ring, and Enter submits a quiz answer and sends a message.
 - The window closes with exit code 0 within a fifth of a second, with the socket open.
 

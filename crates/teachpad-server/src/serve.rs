@@ -10,6 +10,8 @@ use std::net::{Ipv4Addr, SocketAddr, TcpListener};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use anyhow::Context as _;
+use teachpad_demo::Script;
 use teachpad_session::Session;
 use tokio::sync::{mpsc, watch};
 
@@ -33,9 +35,102 @@ use crate::error::BindError;
 #[derive(Debug, Clone, Default)]
 pub struct Options {
     ui_folder: Option<PathBuf>,
+    lesson: Option<crate::LessonPack>,
+    library: bool,
+    library_folder: Option<PathBuf>,
 }
 
 impl Options {
+    /// Open the library by default, or preview a local pack or JSON script.
+    /// Run the returned script with the root session only when one is present.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error identifying an unreadable or invalid local file.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use teachpad_server::Options;
+    /// let (options, script) = Options::from_path(None)?;
+    /// assert!(script.is_none());
+    /// # Ok::<(), anyhow::Error>(())
+    /// ```
+    pub fn from_path(path: Option<&Path>) -> anyhow::Result<(Self, Option<Script>)> {
+        let Some(path) = path else {
+            return Ok((Self::new().with_library(), None));
+        };
+        if path.extension().is_some_and(|ext| {
+            ext.eq_ignore_ascii_case("teachpad") || ext.eq_ignore_ascii_case("zip")
+        }) {
+            let lesson = crate::LessonPack::open(path)
+                .with_context(|| format!("open lesson {}", path.display()))?;
+            let companion = Script::companion(lesson.title(), lesson.tutor_notes());
+            return Ok((Self::new().with_lesson(lesson), Some(companion)));
+        }
+        let text = std::fs::read_to_string(path)
+            .with_context(|| format!("read the script {}", path.display()))?;
+        let script =
+            Script::parse(&text).with_context(|| format!("parse the script {}", path.display()))?;
+        Ok((Self::new(), Some(script)))
+    }
+
+    /// Start at the public lesson library. The host needs no startup script.
+    ///
+    /// ```
+    /// use teachpad_server::Options;
+    /// let options = Options::new().with_library();
+    /// ```
+    #[must_use]
+    pub fn with_library(mut self) -> Self {
+        self.library = true;
+        self.library_folder = None;
+        self.lesson = None;
+        self
+    }
+
+    /// Open a built catalog from disk without contacting GitHub.
+    /// The library reads the manifest and its assets when it synchronizes.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the folder contains no regular `manifest.json` file.
+    ///
+    /// # Examples
+    ///
+    /// ```no_run
+    /// use teachpad_server::Options;
+    /// let options = Options::new().with_local_library("../teachpad-lessons/dist")?;
+    /// # Ok::<(), anyhow::Error>(())
+    /// ```
+    pub fn with_local_library(self, folder: impl Into<PathBuf>) -> anyhow::Result<Self> {
+        let folder = folder.into();
+        let manifest = folder.join("manifest.json");
+        anyhow::ensure!(
+            !folder.as_os_str().is_empty() && manifest.is_file(),
+            "expected a catalog file at {}",
+            manifest.display()
+        );
+        let mut options = self.with_library();
+        options.library_folder = Some(folder);
+        Ok(options)
+    }
+
+    /// Show a packed website in the lesson pane alongside the tutor.
+    ///
+    /// ```no_run
+    /// use teachpad_server::{LessonPack, Options};
+    /// let options = Options::new().with_lesson(LessonPack::open("preview.teachpad")?);
+    /// # Ok::<(), std::io::Error>(())
+    /// ```
+    #[must_use]
+    pub fn with_lesson(mut self, lesson: crate::LessonPack) -> Self {
+        self.library = false;
+        self.library_folder = None;
+        self.lesson = Some(lesson);
+        self
+    }
+
     /// Returns the default setup: the UI files built with the server.
     ///
     /// # Examples
@@ -165,6 +260,9 @@ where
     });
     let speech = crate::speech::Service::default();
     let app = router(AppState {
+        home: options.library,
+        library_folder: options.library_folder.map(Arc::from),
+        lesson: options.lesson,
         speech: speech.clone(),
         session,
         ui,
@@ -189,4 +287,36 @@ where
     let _ = closed.recv().await;
     speech.shutdown().await;
     served
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Options;
+
+    #[test]
+    fn local_library_requires_a_manifest_file_before_serving() {
+        let folder = tempfile::tempdir().expect("create catalog folder");
+        let manifest = folder.path().join("manifest.json");
+        let error = Options::new()
+            .with_local_library(folder.path())
+            .expect_err("missing catalog");
+        assert!(error.to_string().contains(&manifest.display().to_string()));
+        std::fs::create_dir(&manifest).expect("create a directory with the manifest name");
+        assert!(Options::new().with_local_library(folder.path()).is_err());
+    }
+
+    #[test]
+    fn choosing_the_public_library_clears_the_local_override() {
+        let folder = tempfile::tempdir().expect("create catalog folder");
+        std::fs::write(folder.path().join("manifest.json"), r#"{"lessons":[]}"#)
+            .expect("write catalog");
+        let local = Options::new()
+            .with_local_library(folder.path())
+            .expect("local library");
+        assert!(local.library);
+        assert_eq!(local.library_folder.as_deref(), Some(folder.path()));
+        let public = local.with_library();
+        assert!(public.library);
+        assert!(public.library_folder.is_none());
+    }
 }

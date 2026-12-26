@@ -50,9 +50,9 @@ async fn live_hydrogen_chat() {
 }
 
 fn quiz() -> serde_json::Value {
-    json!({ "question": "What should the chair do first?", "options": [
-        { "text": "Restate the question", "correct": true },
-        { "text": "Count the room", "correct": false, "feedback": "Counting comes later." },
+    json!({ "question": "Which option?", "options": [
+        { "text": "First option", "correct": true },
+        { "text": "Second option", "correct": false, "feedback": "Try again." },
     ] })
 }
 
@@ -89,14 +89,8 @@ async fn a_reconnecting_reader_gets_the_reply_so_far_and_only_one_final_entry() 
 async fn a_new_connection_gets_every_page_and_then_the_chat() {
     let served = Served::start();
     for (tool, args) in [
-        (
-            "new_page",
-            json!({ "section_title": "Taking a Straw Poll" }),
-        ),
-        (
-            "exposition",
-            json!({ "markdown": "The chair states the question." }),
-        ),
+        ("new_page", json!({ "section_title": "Section title" })),
+        ("exposition", json!({ "markdown": "An opening paragraph." })),
         ("new_page", json!({ "section_title": "Reading the Result" })),
     ] {
         served
@@ -134,10 +128,7 @@ async fn a_command_arrives_as_a_page_frame() {
     let started = client.next().await;
     served
         .session
-        .apply(
-            "tip",
-            &json!({ "markdown": "Keep your eye on the timebox." }),
-        )
+        .apply("tip", &json!({ "markdown": "Check your work." }))
         .expect("the command applies");
     let grown = client.next().await;
 
@@ -169,7 +160,7 @@ async fn an_answer_comes_back_as_page_state_and_reaches_the_host() {
     assert_eq!(page["type"], "page");
     let block = &page["page"]["blocks"][0];
     assert_eq!(block["options"][1]["state"], "disabled");
-    assert_eq!(block["feedback"], json!(["Counting comes later."]));
+    assert_eq!(block["feedback"], json!(["Try again."]));
     let event = served.next_event().await;
     assert!(matches!(
         event,
@@ -190,18 +181,18 @@ async fn two_clients_see_the_same_state() {
     one.next_of("chat").await;
     two.next_of("chat").await;
 
-    one.send(&json!({ "type": "say", "text": "Why five columns?" }))
+    one.send(&json!({ "type": "say", "text": "Can you explain?" }))
         .await;
     let seen_by_one = one.next().await;
     let seen_by_two = two.next().await;
 
     assert_eq!(seen_by_one["entries"][0]["kind"], "user");
-    assert_eq!(seen_by_one["entries"][0]["text"], "Why five columns?");
+    assert_eq!(seen_by_one["entries"][0]["text"], "Can you explain?");
     assert_eq!(seen_by_one, seen_by_two);
     assert_eq!(
         served.next_event().await,
         StudentEvent::UserMessage {
-            text: "Why five columns?".to_owned()
+            text: "Can you explain?".to_owned()
         },
     );
     served.stop().await;

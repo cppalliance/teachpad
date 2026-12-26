@@ -4720,22 +4720,28 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "axum",
+ "dirs",
  "futures-util",
  "hound",
+ "reqwest",
  "runvil-speech",
  "rust-embed",
  "serde",
  "serde_json",
+ "sha1",
+ "sha2 0.10.9",
  "teachpad-demo",
  "teachpad-session",
  "tempfile",
  "thiserror 2.0.21",
+ "time",
  "tokio",
  "tokio-tungstenite",
  "tower",
  "tracing",
  "tracing-subscriber",
  "url",
+ "zip",
 ]
 
 [[package]]

@@ -1,9 +1,9 @@
 ---
 name: TeachPad CI and Release
-overview: Add the two pictures and badges to the README, a CI workflow, an installer crate and a release workflow to TeachPad. One pull request from the fork takes two pushes, CI first and the installer work second. Once it is green it lands on upstream master, and v0.1.0 is published with installers for Windows, macOS and Linux.
+overview: Add the badges to the README, a CI workflow, an installer crate and a release workflow to TeachPad. One pull request from the fork takes two pushes, CI first and the installer work second. Once it is green it lands on upstream master, and v0.1.0 is published with installers for Windows, macOS and Linux.
 todos:
   - id: readme
-    content: Move the two pictures into images/, link them in README.md as relative links, and add the CI, license and platforms badges. See step 1.
+    content: Add the CI, license and platforms badges. See step 1.
     status: completed
   - id: ci
     content: Add .github/workflows/ci.yml (fmt, clippy, tests on three systems, docs, UI checks, cargo deny and audit, one gate job) and deny.toml, with the same checks passing locally. See step 2.
@@ -37,7 +37,6 @@ isProject: false
 - `origin` is your private fork `vinniefalco/teachpad`, and `upstream` is the private `cppalliance/teachpad`.
 - Upstream runs workflows for pull requests from forks right away, and its `master` takes direct pushes. Its one rule has Copilot review a pull request once it leaves draft, and again on each push.
 - `CODECOV_TOKEN` is the only Actions secret the repo can read, so this release ships unsigned installers.
-- The two pictures sit in the git-ignored `design/scratch/`, and `images/` is an empty folder.
 - Paths and commands below are relative to [teachpad](teachpad) unless they name another repo.
 
 ## Choices I settled
@@ -52,7 +51,6 @@ isProject: false
 - **CI scope:** format, clippy, tests on Linux, Windows and macOS, docs, the UI checks, `cargo deny`, `cargo audit` and one gate job. Tests run with plain `cargo test`, the command in `AGENTS.md`, which also runs the doctests (confidence: medium - this is the Rust rulebook's list. Its feature-matrix, MSRV, semver and Miri checks apply to things this workspace keeps fixed: one feature set, a pinned toolchain that is the MSRV, unpublished crates and forbidden `unsafe`).
 - **Jobs run only upstream.** Each job skips itself inside a fork, so your fork's Actions minutes stay untouched (confidence: medium - a private fork bills your own account).
 - **Badges:** CI, license and platforms. A release-version badge waits until the repo is public, since badge services read public repos only (confidence: high - the other two render for a private repo).
-- **The pictures are labeled as design concepts.** They are renders, and the app follows `design/` (confidence: high - a reader should not take them for screenshots).
 - **Rulebook departures:** the tool keeps the name you asked for and the house alias `cargo installer`, where the Rust rulebook calls such a crate `xtask`. It shares the workspace version, which names the files it builds. The release is a tag and a workflow, and `cargo-release` joins if the crates ever go to crates.io (confidence: medium - each follows the two sibling repos).
 
 ## How the work flows
@@ -79,8 +77,7 @@ flowchart LR
 
 ### 1. readme
 
-- Move `ui7-18-concepts-bottom-quiz-v2.jpg` and `ui7-19-errors-top-progress-v2.jpg` from `design/scratch/` into `images/`, names unchanged.
-- In [teachpad/README.md](teachpad/README.md): three badge lines above the title, the two pictures and one caption line under the opening paragraph, and `images/` in the Layout list.
+- Add three badges above the title in the [README](../README.md). Design concepts are now archived in [TeachPad lessons](https://github.com/cppalliance/teachpad-lessons).
 
 ```markdown
 [![CI](https://github.com/cppalliance/teachpad/actions/workflows/ci.yml/badge.svg)](https://github.com/cppalliance/teachpad/actions/workflows/ci.yml)
@@ -90,15 +87,9 @@ flowchart LR
 # TeachPad
 
 (the opening paragraph stays as it is)
-
-![Design concept: a pop quiz on the textbook page, and the tutor confirming the answer in the chat](images/ui7-18-concepts-bottom-quiz-v2.jpg)
-
-![Design concept: a code sample and a progress box on the page, with the tutor chat beside it](images/ui7-19-errors-top-progress-v2.jpg)
-
-Concept renders from the design phase. The app follows the reference files in `design/`.
 ```
 
-- **Check:** `git ls-files images` lists both files, and each `images/` path in the README names one of them.
+- **Check** that the CI, license and platform badges link to their destinations.
 
 ### 2. ci
 
@@ -170,7 +161,7 @@ gh pr create --draft --repo cppalliance/teachpad --base master --head vinniefalc
 
 - `Cargo.toml`: workspace `version = "0.1.0"`, the four internal entries in `[workspace.dependencies]`, and `repository = "https://github.com/cppalliance/teachpad"`, which each crate inherits with `repository.workspace = true`. One `cargo check --workspace` brings `Cargo.lock` along.
 - `ui/`: `npm version 0.1.0 --no-git-tag-version`. A new test, `ui/test/version.mjs`, requires the UI version to equal the workspace version.
-- Add `CHANGELOG.md` in the rulebook's format: `## [0.1.0] - <release date>`, one sentence that the installers are unsigned with a pointer to the README, and an Added list (the page commands, the quizzes, the chat, the desktop app, the sample lessons and the installers).
+- Add `CHANGELOG.md` in the rulebook's format: `## [0.1.0] - <release date>`, one sentence that the installers are unsigned with a pointer to the README, and an Added list (the page commands, the quizzes, the chat, the desktop app and the installers).
 - README: an Install section with the release page, the file for each system, and how to open an unsigned installer:
   - Windows: "Windows protected your PC", then More info, then Run anyway.
   - macOS: the first launch is blocked, then System Settings, Privacy and Security, Open Anyway.
@@ -246,7 +237,7 @@ git push upstream v0.1.0
 - Code signing and notarization, once certificates exist: Apple Developer ID with notarization, and Authenticode for Windows.
 - Auto-update through Tauri's updater.
 - Linux arm64 and an `.rpm`.
-- A startup error dialog for the installed app. A release build on Windows runs without a console, so a startup error such as an unreadable script path ends the app silently. The default launch plays the built-in lesson on a port the system picks, and both are reliable (confidence: medium on waiting - the fix needs the dialog plugin and a reshaped startup, which is its own piece of work).
+- A startup error dialog for the installed app. A release build on Windows runs without a console, so a startup error such as an unreadable script path ends the app silently. The default launch uses a port the system picks (confidence: medium on waiting - the fix needs the dialog plugin and a reshaped startup, which is its own piece of work).
 - The Nu HTML checker as a CI job (confidence: medium on waiting - its first run happens on a CI runner and may ask for design-file changes that deserve their own review).
 - `CONTRIBUTING.md` and git hooks, which wait for the first outside contributor.
 

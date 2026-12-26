@@ -1,13 +1,90 @@
 {
   "title": "TeachPad SPA server",
   "baseUrl": "http://127.0.0.1:{port}",
-  "discovery": "Use the address printed by the target desktop or browser process. Each process owns one in-memory session shared by all clients.",
+  "discovery": "Use the address printed by the target desktop or browser process. By default / opens Home. With a local file it opens a preview. /commands and /ws refer to the root session. Each downloaded pack has a separate shared tutor session under /play/{digest}/.",
   "guard": {
-    "paths": ["/commands", "/ws", "/speech", "/speech/live"],
+    "paths": ["/commands", "/ws", "/speech", "/speech/live", "/api/catalog", "/api/covers/{digest}", "/api/lessons/{digest}", "/play/{digest}/ws"],
     "origin": "Use the exact HTTP loopback origin including port. Native clients can omit Origin. Cross-site requests are refused.",
     "credentials": "No API key is required by these routes. Keep provider credentials in the host."
   },
+  "catalog": {
+    "source": "https://github.com/cppalliance/teachpad-lessons/releases/download/catalog/manifest.json",
+    "development": "With --lessons <folder>, read manifest.json and the listed files from that folder only. No public release or persistent library is used.",
+    "sync": "Before returning the catalog, compare updatedAt (UTC) for each id, verify local archives against bytes, sha1 and sha256 and covers against coverSha256, and fetch missing or invalid files. offline=true means the last verified catalog was used after an unsuccessful public sync.",
+    "digest": "Use lessons[].sha256 verbatim in {digest}. Never pass a URL or a path.",
+    "order": ["GET /api/catalog", "POST /api/lessons/{digest}", "GET /play/{digest}/"],
+    "errors": "404 means unknown or evicted. Refresh the catalog and select again. 502 means download or validation failed. No new lesson is active. Safe to retry."
+  },
   "routes": [
+    {
+      "method": "GET",
+      "path": "/home",
+      "purpose": "Open the library from any lesson or local preview.",
+      "success": { "status": 200, "contentType": "text/html; charset=utf-8" }
+    },
+    {
+      "method": "GET",
+      "path": "/api/catalog",
+      "purpose": "Sync the full library or recheck the development folder. Safe to retry.",
+      "success": { "status": 200, "contentType": "application/json", "bodyExample": { "lessons": [], "offline": false },
+        "lessonFields": ["id", "title", "summary", "author", "estimatedMinutes", "level", "style", "accent", "cover", "archive", "bytes", "sha256", "sha1", "updatedAt", "coverSha256"] }
+    },
+    {
+      "method": "GET",
+      "path": "/api/covers/{digest}",
+      "purpose": "Get the selected catalog image by archive digest.",
+      "success": { "status": 200, "mediaTypes": ["image/jpeg", "image/png", "image/webp"] }
+    },
+    {
+      "method": "POST",
+      "path": "/api/lessons/{digest}",
+      "purpose": "Open the selected local pack. The digest alone selects the lesson.",
+      "contentType": "application/json",
+      "example": {},
+      "success": { "status": 204, "next": "/play/{digest}/" },
+      "retry": "Idempotent while cached. The three most recently opened sessions are held in memory."
+    },
+    {
+      "method": "GET",
+      "path": "/play/{digest}/",
+      "purpose": "Open a prepared lesson beside its own tutor.",
+      "success": { "status": 200 },
+      "unavailable": { "status": 307, "location": "/home" }
+    },
+    {
+      "method": "GET",
+      "path": "/play/{digest}/ws",
+      "upgrade": "websocket",
+      "url": "ws://127.0.0.1:{port}/play/{digest}/ws",
+      "purpose": "Use the /ws protocol for this pack's tutor. The website manages its own navigation and scoring."
+    },
+    {
+      "method": "GET",
+      "path": "/play/{digest}/lesson",
+      "purpose": "Start the selected website in the sandbox.",
+      "success": { "status": 307, "location": "/play/{digest}/lesson/web/{entry}" }
+    },
+    {
+      "method": "GET",
+      "path": "/play/{digest}/lesson/web/{path}",
+      "purpose": "Read a public file inside the selected pack. The same rules apply as for /lesson/web/{path}.",
+      "success": { "status": 200 },
+      "unavailable": 404
+    },
+    {
+      "method": "GET",
+      "path": "/lesson",
+      "purpose": "Open the active .teachpad website inside the sandboxed lesson frame.",
+      "success": { "status": 307, "location": "/lesson/web/{entry}" },
+      "unavailable": 404
+    },
+    {
+      "method": "GET",
+      "path": "/lesson/web/{path}",
+      "purpose": "Read a public HTML, JS, CSS, PNG, JPEG, WebP, SVG or WOFF2 file from the active ZIP. Paths are relative to web/.",
+      "success": { "status": 200, "cacheControl": "no-store" },
+      "unavailable": 404
+    },
     {
       "method": "GET",
       "path": "/",
@@ -86,10 +163,10 @@
       "maxClientMessageBytes": 65536,
       "maxClientFrameBytes": 65536,
       "clientToServer": [
-        { "type": "say", "text": "Why five columns?" },
+        { "type": "say", "text": "Can I have a hint?" },
         { "type": "answer", "quiz": "b1", "picks": [1] },
         { "type": "answer", "quiz": "b2", "picks": [0, 2] },
-        { "type": "answer", "quiz": "b3", "text": "It casts to an rvalue." },
+        { "type": "answer", "quiz": "b3", "text": "My answer." },
         { "type": "continue", "page": 1 },
         { "type": "regenerate" }
       ],
@@ -100,7 +177,7 @@
         "Malformed JSON and refused actions are logged and skipped. There is no per-action acknowledgement or error frame."
       ],
       "serverToClient": [
-        { "type": "page", "page_count": 1, "page": { "number": 1, "section_title": "Sharing", "chapter_opener": true, "blocks": [], "footnotes": [], "continue_pressed": false } },
+        { "type": "page", "page_count": 1, "page": { "number": 1, "section_title": "Introduction", "chapter_opener": true, "blocks": [], "footnotes": [], "continue_pressed": false } },
         { "type": "chat", "state": "awaiting_input", "entries": [{ "kind": "assistant", "text": "Try the question.", "at": 1795300000000 }], "suggestions": [] }
       ],
       "snapshot": "On connect, receive all existing pages in order, then the chat. Later frames replace one page by page.number or the whole chat. Intermediate states can be skipped.",
@@ -130,87 +207,87 @@
     {
       "description": "Start a page. All arguments are optional. Chapter fields carry forward.",
       "requiredArgs": [],
-      "example": {"tool":"new_page","args":{"chapter_number":1,"chapter_title":"Sharing","section_number":"1.1","section_title":"Equal groups"}}
+      "example": {"tool":"new_page","args":{"chapter_number":1,"chapter_title":"Chapter","section_number":"1.1","section_title":"Introduction"}}
     },
     {
       "description": "Append Markdown text.",
       "requiredArgs": ["markdown"],
-      "example": {"tool":"exposition","args":{"markdown":"Divide **12 oranges** among four friends.[^1]"}}
+      "example": {"tool":"exposition","args":{"markdown":"Some **text**.[^1]"}}
     },
     {
       "description": "Append a note. Numbering starts at 1 on each page.",
       "requiredArgs": ["markdown"],
-      "example": {"tool":"footnote","args":{"markdown":"Each friend gets an equal share."}}
+      "example": {"tool":"footnote","args":{"markdown":"A note."}}
     },
     {
       "description": "Use 1 to 12 bars with a label and nonnegative value. Optional tone is accent, neutral or negative.",
       "requiredArgs": ["caption","bars"],
-      "example": {"tool":"bar_chart","args":{"caption":"Oranges per round","bars":[{"label":"Round 1","value":4},{"label":"Round 2","value":4,"tone":"neutral"}]}}
+      "example": {"tool":"bar_chart","args":{"caption":"Results","bars":[{"label":"A","value":4},{"label":"B","value":4,"tone":"neutral"}]}}
     },
     {
       "description": "Use 1 to 6 rows of 1 to 8 unique labels. Edges lead to labels in lower rows.",
       "requiredArgs": ["caption","rows","edges"],
-      "example": {"tool":"tree_diagram","args":{"caption":"Split into equal groups","rows":[["12"],["6 left","6 right"]],"edges":[{"from":"12","to":"6 left"},{"from":"12","to":"6 right"}]}}
+      "example": {"tool":"tree_diagram","args":{"caption":"Diagram","rows":[["Root"],["Left","Right"]],"edges":[{"from":"Root","to":"Left"},{"from":"Root","to":"Right"}]}}
     },
     {
       "description": "Use 2 to 8 stops with a label and optional note.",
       "requiredArgs": ["stops"],
-      "example": {"tool":"timeline","args":{"stops":[{"label":"Share","note":"One per friend"},{"label":"Count"},{"label":"Check"}]}}
+      "example": {"tool":"timeline","args":{"stops":[{"label":"Start","note":"Instructions"},{"label":"Review"},{"label":"Check"}]}}
     },
     {
       "description": "Show a practical tip. Title is optional.",
       "requiredArgs": ["markdown"],
-      "example": {"tool":"tip","args":{"title":"Counting","markdown":"Count one round at a time."}}
+      "example": {"tool":"tip","args":{"title":"Tip","markdown":"Read the instructions."}}
     },
     {
       "description": "Emphasize one concept.",
       "requiredArgs": ["markdown"],
-      "example": {"tool":"key_idea","args":{"markdown":"Every friend receives the same number."}}
+      "example": {"tool":"key_idea","args":{"markdown":"Key idea."}}
     },
     {
       "description": "Highlight a fact.",
       "requiredArgs": ["markdown"],
-      "example": {"tool":"remember","args":{"markdown":"Each round uses four oranges."}}
+      "example": {"tool":"remember","args":{"markdown":"Remember this."}}
     },
     {
       "description": "Show a personal note.",
       "requiredArgs": ["markdown"],
-      "example": {"tool":"tailored_for_you","args":{"markdown":"Use the groups you drew earlier."}}
+      "example": {"tool":"tailored_for_you","args":{"markdown":"Review your notes."}}
     },
     {
       "description": "Give a hint.",
       "requiredArgs": ["markdown"],
-      "example": {"tool":"hint","args":{"markdown":"How many groups of four fit into twelve?"}}
+      "example": {"tool":"hint","args":{"markdown":"Try again."}}
     },
     {
       "description": "Describe a goal. This does not lock a page.",
       "requiredArgs": ["number","markdown"],
-      "example": {"tool":"milestone","args":{"number":1,"markdown":"Explain equal sharing."}}
+      "example": {"tool":"milestone","args":{"number":1,"markdown":"Finish the section."}}
     },
     {
       "description": "Use 2 to 6 options with text, correct and optional feedback. Exactly one correct by default. Set multiple to true for select-all with one or more correct.",
       "requiredArgs": ["question","options"],
-      "example": {"tool":"pop_quiz","args":{"question":"How many oranges per friend?","options":[{"text":"4","correct":false,"feedback":"Count rounds instead of friends."},{"text":"3","correct":true}],"multiple":false}}
+      "example": {"tool":"pop_quiz","args":{"question":"Choose the correct option.","options":[{"text":"First","correct":false,"feedback":"Try the other option."},{"text":"Second","correct":true}],"multiple":false}}
     },
     {
       "description": "Ask for one line of text.",
       "requiredArgs": ["question"],
-      "example": {"tool":"short_answer","args":{"question":"What is 12 divided by 4?"}}
+      "example": {"tool":"short_answer","args":{"question":"What did you observe?"}}
     },
     {
       "description": "Ask for a written response with a target word count.",
       "requiredArgs": ["question","words"],
-      "example": {"tool":"short_essay","args":{"question":"How can multiplication check your answer?","words":50}}
+      "example": {"tool":"short_essay","args":{"question":"Explain your reasoning.","words":50}}
     },
     {
       "description": "Submit edited code as text for feedback. Language is optional. No code is executed.",
       "requiredArgs": ["task","code"],
-      "example": {"tool":"try_it","args":{"task":"Change the number of friends to four.","code":"12 / 2","language":"python"}}
+      "example": {"tool":"try_it","args":{"task":"Edit this line.","code":"print(1)","language":"python"}}
     },
     {
       "description": "Mark a submitted free-text quiz by its actual block ID. Verdict is correct or incorrect. The live tutor normally handles this. Avoid grading twice.",
       "requiredArgs": ["quiz","verdict","feedback"],
-      "example": {"tool":"quiz_result","args":{"quiz":"b3","verdict":"correct","feedback":"Four groups of three make twelve."}}
+      "example": {"tool":"quiz_result","args":{"quiz":"b3","verdict":"correct","feedback":"Correct."}}
     },
     {
       "description": "Display a progress bar with 0 <= done <= total and total >= 1.",
@@ -220,22 +297,22 @@
     {
       "description": "Mark a section complete visually.",
       "requiredArgs": ["markdown"],
-      "example": {"tool":"section_complete","args":{"markdown":"You finished equal sharing."}}
+      "example": {"tool":"section_complete","args":{"markdown":"Section complete."}}
     },
     {
       "description": "Show a short success message.",
       "requiredArgs": ["text"],
-      "example": {"tool":"success","args":{"text":"All twelve oranges accounted for."}}
+      "example": {"tool":"success","args":{"text":"Done."}}
     },
     {
       "description": "Set or replace the newest page's button label. Only the lesson host can respond to the press by advancing.",
       "requiredArgs": ["label"],
-      "example": {"tool":"continue_button","args":{"label":"Check the reasoning"}}
+      "example": {"tool":"continue_button","args":{"label":"Next"}}
     }
   ],
   "repositoryReferences": {
     "wireSchemas": "ui/src/wire.generated.ts",
-    "snapshotExamples": "samples/contact-sheet.frames.json",
+    "snapshotExamples": "https://github.com/cppalliance/teachpad-lessons/blob/master/examples/scripts/contact-sheet.frames.json",
     "studentExamples": "crates/teachpad-session/fixtures/student-frames.json",
     "commandDefinitions": "crates/teachpad-session/src/lesson/command.rs"
   }
