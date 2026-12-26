@@ -124,7 +124,9 @@ async fn play_with(
     let mut names: BTreeMap<&str, BlockId> = BTreeMap::new();
     for (index, step) in script.steps.iter().enumerate() {
         let number = index + 1;
-        if index > 0 {
+        // Once Next is visible its wait must own the first press. A pacing
+        // delay here would consume that press as an ordinary tutor event.
+        if index > 0 && !matches!(step, Step::Wait(_)) {
             rest(events, host, pace.step_delay()).await?;
         }
         match step {
@@ -453,6 +455,32 @@ mod tests {
             .expect("every step applies");
 
         assert_eq!(started.elapsed(), Duration::from_millis(1000));
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn next_is_live_as_soon_as_the_button_appears() {
+        let (session, mut events) = session();
+        let steps = script(&json!([
+            { "tool": "new_page" },
+            { "tool": "continue_button", "args": { "label": "Next" } },
+            { "wait": "continue" },
+            { "tool": "new_page" },
+        ]));
+        let student = async {
+            let mut cursor = Version::ZERO;
+            while !frames(&session)[0]["page"]["continue_label"].is_string() {
+                cursor = session.wait_for_changes(cursor).await.version();
+            }
+            let page = serde_json::from_value(json!(1)).expect("page one");
+            session.press_continue(page).await.expect("button enabled");
+        };
+        let playback = play(&session, &mut events, &steps, Pace::Live);
+        let (result, ()) = tokio::join!(
+            tokio::time::timeout(Duration::from_secs(2), playback),
+            student
+        );
+        result.expect("Next advances immediately").expect("script");
+        assert_eq!(frames(&session)[1]["page"]["number"], 2);
     }
 
     #[tokio::test(start_paused = true)]
