@@ -128,11 +128,14 @@ mod tests {
             axum::serve(listener, app).await.expect("serve");
         });
         let endpoints = KeyStore::in_memory()
-            .endpoints_with_env(false, |key| match key {
+            .resolver()
+            .environment_only()
+            .with_environment(|key| match key {
                 "GEMINI_BASE_URL" => Some(base.clone()),
                 "GEMINI_API_KEY" => Some("test-key".into()),
                 _ => None,
             })
+            .endpoints()
             .expect("local endpoint");
         let model = Model::resolve(&endpoints, MODEL).expect("Hydrogen");
         (
