@@ -103,15 +103,18 @@
 
   .page-end {
     display: flex;
-    justify-content: flex-end;
-    gap: 10px;
-    width: 100%;
-    max-width: var(--page-w);
-    margin-inline: auto;
-    padding: 14px clamp(14px, 3vw, 38px);
+    align-items: center;
+    gap: 8px;
+    padding: 8px 14px;
     border-top: 1px solid var(--rule);
     background: var(--paper);
-    overflow-wrap: anywhere;
+  }
+
+  .lesson-actions {
+    display: flex;
+    gap: 6px;
+    flex: 1;
+    min-width: 0;
   }
 
   .btn {
@@ -123,6 +126,19 @@
     padding: 8px 18px;
     cursor: pointer;
     min-height: 40px;
+  }
+
+  .page-end .btn {
+    padding: 6px clamp(7px, 1vw, 14px);
+    min-height: 34px;
+    font-size: 0.85rem;
+  }
+
+  .lesson-actions .btn {
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
   }
 
   .btn:focus-visible {

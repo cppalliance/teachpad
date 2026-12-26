@@ -3,6 +3,7 @@
 import "./tokens.css";
 import "./layout.css";
 import { ChatView } from "./chat/chat-view";
+import { LessonBar } from "./lesson-bar";
 import { PageView } from "./page/page-view";
 import type { SendFrame } from "./protocol";
 import { Socket, socketUrl } from "./socket";
@@ -21,7 +22,9 @@ function start(): void {
     now: () => new Date(),
     copy: (text) => navigator.clipboard.writeText(text),
   });
-  const page = new PageView(pagePane, send, (chapter, section) => {
+  const navigation = new LessonBar((direction) => page.navigate(direction));
+  document.body.append(navigation.element);
+  const page = new PageView(pagePane, send, navigation, (chapter, section) => {
     chat.setPlace(chapter, section);
   });
   const socket = new Socket(

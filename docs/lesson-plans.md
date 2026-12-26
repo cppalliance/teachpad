@@ -39,13 +39,13 @@ cargo run -p teachpad-desktop -- my-lesson.json
 cargo run -p teachpad-server --example serve -- --script my-lesson.json --fast
 ```
 
-For the browser demo, open the address printed in the terminal. Pick **4** to see the hint, then **3** to solve the quiz. Press **Check the reasoning**. You should see a new page, a written question and no suggestion chips. Edit the file and restart the process to try a change.
+For the browser demo, open the address printed in the terminal. Pick **4** to see the hint, then **3** to solve the quiz. Press **Next** to open **Check the reasoning**. You should see a new page, a written question and no suggestion chips. Edit the file and restart the process to try a change.
 
 ## Decide what happens on each page
 
 - Start with `new_page`. Give it a `section_title`. Optional `chapter_number` is an integer and `section_number` is a string such as `"1.2"`. Chapter information carries forward until changed.
 - Add blocks in reading order. Use `exposition` for Markdown paragraphs, subheadings, lists, tables and fenced code. The renderer omits raw HTML and images. Pair a marker such as `[^1]` with a `footnote` on the same page.
-- Place `continue_button` immediately before `{"wait":"continue"}`, then start the next page with `new_page`. The button supplies the label. The wait pauses playback. Without a wait, the player keeps going. A wait without an available button leaves the student stuck.
+- Place `continue_button` immediately before `{"wait":"continue"}`, then start the next page with `new_page`. The label describes the transition in the lesson record. The app always shows **Next**. The wait pauses playback. Without a wait, the player keeps going. A wait without an available button leaves the student stuck.
 - A student may continue without passing a quiz. The `milestone`, `progress` and `section_complete` blocks display information. They do not enforce mastery. End the last page without a wait to leave the tutor available.
 
 The [JSON catalog](routes.json) contains a request example for each of the 21 page commands under `commands`. Copy a command's `example` into the script as one step. Replace sample IDs with references to your own blocks.
@@ -94,7 +94,30 @@ For a named choice quiz, use `{"answer":{"quiz":"@fruit","picks":[1]}}` to selec
 ## Check your work
 
 1. Run the browser demo with `--fast`. Check the terminal for a step number. The parser checks JSON, step shapes and named references at startup. The session checks command arguments and page state as each step runs.
-2. Exercise each Continue button and try both wrong and right answers. Steps before a failed command may already have changed the page. Fix the file and launch a fresh session.
+2. Exercise each Next button and try both wrong and right answers. Steps before a failed command may already have changed the page. Fix the file and launch a fresh session.
 3. Run once at normal speed. Check that the tutor can answer a question at a pause and that the final page makes sense without another button.
 
 For more examples, see [the built-in straw poll](../samples/straw-poll.json) and [the component showcase](../samples/contact-sheet.json).
+
+## Add actions from the lesson SPA
+
+The application owns the bottom row and the **Previous** and **Next** buttons. In the running SPA, TypeScript can supply up to two actions on the left. Try this in the browser console after the first page appears.
+
+```js
+window.teachpad.setLessonActions([
+  { label: "Read again", run: () => document.querySelector(".scroller:not([hidden])").scrollTo(0, 0) },
+]);
+```
+
+Calling it again replaces both actions. Pass an empty array to clear them. Each action needs a nonempty label and a function and can have `disabled: true`. Invalid input throws before replacing the existing buttons. Changing pages clears the actions.
+
+```js
+window.addEventListener("teachpad:navigate", (event) => {
+  if (event.detail.direction === "next" && hasAnotherExercise()) {
+    event.preventDefault();
+    showNextExercise();
+  }
+});
+```
+
+The example assumes the SPA supplies those two exercise functions. The event direction is `previous` or `next`. Cancel it synchronously to handle an internal step. Otherwise TeachPad navigates or sends the script's Continue signal. Disabled controls send no event. This API runs in the current application page. JSON lesson scripts do not execute JavaScript.

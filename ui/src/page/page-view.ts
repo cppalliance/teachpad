@@ -4,7 +4,8 @@
 // new and the changed ones, and leaves the rest alone, which keeps the
 // scroll position and whatever the student is typing.
 import "./page.css";
-import { button, el } from "../dom";
+import { el } from "../dom";
+import type { Direction, LessonBar } from "../lesson-bar";
 import { renderInline } from "../markdown";
 import type {
   Block,
@@ -55,31 +56,26 @@ export class PageView {
   readonly #send: SendFrame;
   readonly #showPlace: ShowPlace;
   readonly #cues: ScrollCues;
-  readonly #navigation = el("nav", "page-end");
-  readonly #previous = button("btn neutral", wording.page.previous);
-  readonly #forward = button("btn continue");
+  readonly #navigation: LessonBar;
   readonly #pages = new Map<PageNumber, DrawnPage>();
   // Each quiz form on a page, with what to do when the student acts on it.
   readonly #quizzes = new WeakMap<Element, Quiz>();
   #pageCount = 0;
   #shown: PageNumber | null = null;
 
-  constructor(root: HTMLElement, send: SendFrame, showPlace: ShowPlace) {
+  constructor(
+    root: HTMLElement,
+    send: SendFrame,
+    navigation: LessonBar,
+    showPlace: ShowPlace,
+  ) {
     this.#root = root;
     this.#send = send;
     this.#showPlace = showPlace;
     const viewport = el("div", "viewport");
     this.#cues = new ScrollCues(viewport);
-    this.#navigation.hidden = true;
-    this.#navigation.setAttribute("aria-label", wording.page.pages);
-    this.#navigation.append(this.#previous, this.#forward);
-    this.#previous.addEventListener("click", () => {
-      if (this.#shown !== null) this.#turnBy(this.#shown, -1);
-    });
-    this.#forward.addEventListener("click", () => {
-      if (this.#shown !== null) this.#goForward(this.#shown);
-    });
-    root.append(viewport, this.#navigation);
+    this.#navigation = navigation;
+    root.append(viewport);
   }
 
   /** Takes one page as the server holds it now. */
@@ -229,24 +225,20 @@ export class PageView {
     return form === null ? undefined : this.#quizzes.get(form);
   }
 
-  /**
-   * Draws the two buttons at the foot of a page. Previous goes back a
-   * page. The second button goes forward a page, and on the newest page it
-   * is the tutor's Continue button. A button shows only when it has
-   * somewhere to go.
-   */
   #drawButtons(page: Page): void {
-    const isNewest = page.number >= this.#pageCount;
-    const label = isNewest ? page.continue_label : wording.page.next;
-    this.#previous.hidden = page.number <= 1;
-    this.#forward.textContent = label ?? "";
-    this.#forward.hidden = label === undefined;
-    this.#forward.disabled = isNewest && page.continue_pressed;
-    this.#navigation.hidden = this.#previous.hidden && this.#forward.hidden;
+    this.#navigation.update(
+      page.number > 1,
+      page.number < this.#pageCount ||
+        (page.continue_label !== undefined && !page.continue_pressed),
+    );
   }
 
-  #goForward(number: PageNumber): void {
-    if (number < this.#pageCount) {
+  navigate(direction: Direction): void {
+    const number = this.#shown;
+    if (number === null) return;
+    if (direction === "previous") {
+      this.#turnBy(number, -1);
+    } else if (number < this.#pageCount) {
       this.#turnBy(number, 1);
     } else {
       this.#send({ type: "continue", page: number });
@@ -266,6 +258,7 @@ export class PageView {
     if (drawn === undefined) {
       return;
     }
+    this.#navigation.clear();
     this.#shown = number;
     this.#cues.show(drawn.scroller);
     this.#drawButtons(drawn.page);

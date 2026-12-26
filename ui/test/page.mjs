@@ -101,24 +101,21 @@ describe("the page", () => {
   describe("the buttons at the foot", () => {
     it("keeps one navigation bar outside the scrolling lesson across page turns", async () => {
       await draw(pageFrame(1, 1, labeled()));
-      const root = app.document.querySelector(".textbook");
-      const nav = root.querySelector(":scope > .viewport + .page-end");
+      const root = app.document.body;
+      const nav = root.querySelector(":scope > .page-end");
       assert.ok(nav);
       app.deliver(pageFrame(2, 2));
       nav.querySelector(".btn.neutral").click();
       assert.equal(root.querySelectorAll(".page-end").length, 1);
       assert.equal(root.querySelector(".page-end"), nav);
-      assert.equal(
-        nav.querySelector(".btn.continue").textContent,
-        "Next section",
-      );
+      assert.equal(nav.querySelector(".btn.continue").textContent, "Next");
     });
 
-    it("match the design on the first page, with Previous out of sight", async () => {
+    it("match the design on the first page, with Previous disabled", async () => {
       const design = await designDocument(DESIGN);
       await draw(pageFrame(1, 1, labeled()));
       assert.equal(
-        skeleton(app.document.querySelector(".textbook > .page-end")),
+        skeleton(app.document.querySelector(".app > .page-end")),
         skeleton(strip(sample(design, ".page-end (first page)"))),
       );
     });
@@ -126,7 +123,7 @@ describe("the page", () => {
     it("match the design on the newest page, after Continue, and on an earlier page", async () => {
       const design = await designDocument(DESIGN);
       const end = () =>
-        skeleton(app.document.querySelector(".textbook > .page-end"));
+        skeleton(app.document.querySelector(".app > .page-end"));
 
       await draw(pageFrame(1, 1), pageFrame(2, 2, labeled()));
       assert.equal(end(), skeleton(sample(design, ".page-end (newest page)")));
@@ -138,30 +135,60 @@ describe("the page", () => {
       );
 
       app.deliver(pageFrame(3, 3));
-      app.document.querySelector(".textbook > .page-end .btn.neutral").click();
+      app.document.querySelector(".app > .page-end .btn.neutral").click();
       assert.equal(
         end(),
         skeleton(strip(sample(design, ".page-end (earlier page)"))),
       );
     });
 
-    it("show nothing on a lone page with no Continue", async () => {
+    it("disable both directions on a lone page with no Continue", async () => {
       await draw(pageFrame(1, 1));
-      assert.ok(app.document.querySelector(".textbook > .page-end").hidden);
       const buttons = [
-        ...app.document.querySelectorAll(".textbook > .page-end button"),
+        ...app.document.querySelectorAll(".app > .page-end button"),
       ];
       assert.deepEqual(
-        buttons.map((button) => button.hidden),
+        buttons.map((button) => button.disabled),
         [true, true],
       );
+    });
+
+    it("signals navigation and lets the SPA handle a step before turning", async () => {
+      await draw(pageFrame(1, 1, labeled()));
+      const directions = [];
+      app.window.addEventListener("teachpad:navigate", (event) => {
+        directions.push(event.detail.direction);
+        event.preventDefault();
+      });
+      app.document.querySelector(".page-end .continue").click();
+      assert.deepEqual(directions, ["next"]);
+      assert.deepEqual(app.sent(), []);
+    });
+
+    it("validates lesson actions together and drops them on a page turn", async () => {
+      await draw(pageFrame(1, 1, labeled()));
+      const { setLessonActions } = app.window.teachpad;
+      let clicks = 0;
+      const hint = { label: "Hint", run: () => clicks++ };
+      setLessonActions([hint, { ...hint, label: "Review", disabled: true }]);
+      assert.throws(() => setLessonActions([hint, hint, hint]), RangeError);
+      assert.throws(
+        () => setLessonActions([{ label: "", run: hint.run }]),
+        TypeError,
+      );
+      const actions = app.document.querySelector(".lesson-actions");
+      assert.equal(actions.children.length, 2);
+      for (const control of actions.children) control.click();
+      assert.equal(clicks, 1);
+      app.deliver(pageFrame(2, 2));
+      assert.equal(actions.children.length, 0);
     });
 
     it("send the Continue frame of the fixture", async () => {
       const fixture = await studentFrames();
       await draw(pageFrame(1, 1, labeled()));
 
-      app.document.querySelector(".textbook > .page-end .btn.continue").click();
+      app.document.querySelector(".app > .page-end .btn.continue").click();
 
       assert.deepEqual(app.sent(), [fixture.continue]);
     });
@@ -175,7 +202,7 @@ describe("the page", () => {
         app.document.querySelector(`.scroller:not([hidden]) article ${TEXT}`)
           .textContent;
       const press = (selector) =>
-        app.document.querySelector(`.textbook > .page-end ${selector}`).click();
+        app.document.querySelector(`.app > .page-end ${selector}`).click();
       assert.equal(shown(), "Page two.");
 
       press(".btn.neutral");
@@ -347,7 +374,7 @@ describe("the page", () => {
     const place = app.document.querySelector(".who-place");
     assert.equal(place.textContent, "Chapter 3 - Section 3.3");
 
-    app.document.querySelector(".textbook > .page-end .btn.neutral").click();
+    app.document.querySelector(".app > .page-end .btn.neutral").click();
     assert.equal(place.textContent, "Chapter 3 - Section 3.2");
   });
 });

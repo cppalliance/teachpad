@@ -6,17 +6,14 @@
   .app {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, min(50%, 520px));
-    grid-template-rows: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto;
     height: 100vh;
     height: 100dvh;
     overflow: clip;
     margin: 0;
   }
 
-  /* Only the reading area scrolls. Navigation gets its own row. */
-  .app .textbook {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: minmax(0, 1fr) auto;
+  .app .viewport {
+    height: 100%;
   }
 }

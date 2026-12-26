@@ -21,7 +21,7 @@ Everyone connected to one address shares the lesson, answers and chat. Refreshin
 
 1. Choose a quiz option and press **Check answer**. A wrong choice shows feedback and becomes unavailable. For a select-all question, keep the right choices and try the remaining ones.
 2. Type a question or select a suggestion to send it immediately. While the tutor replies, the composer shows that it is busy. Use **Regenerate** to ask for another explanation.
-3. Press **Continue to 3.3** at the foot of the first straw poll page. Use the page controls to revisit earlier material. When asking about an earlier page, mention its page number so the tutor can retrieve it.
+3. Press **Next** at the foot of the first straw poll page. Use the page controls to revisit earlier material. When asking about an earlier page, mention its page number so the tutor can retrieve it.
 4. Submit a written answer on the second page. Read the feedback below it. If the tutor marks it incorrect, use **Try again** to revise it. You can still ask questions after the last page.
 
 ## Connect the tutor
@@ -45,6 +45,6 @@ cargo run -p teachpad-desktop -- samples/sharing-oranges.json
 cargo run -p teachpad-server --example serve -- --script samples/sharing-oranges.json --fast
 ```
 
-The browser demo accepts `--fast` to skip the delay between steps and `--port 8787` to request a fixed port. A lesson can still pause for Continue. For UI development, run `npm --prefix ui run watch` in another terminal and pass `--ui ui/dist` to the demo.
+The browser demo accepts `--fast` to skip the delay between steps and `--port 8787` to request a fixed port. A lesson can still pause for Next. For UI development, run `npm --prefix ui run watch` in another terminal and pass `--ui ui/dist` to the demo.
 
 See [Build a lesson plan](lesson-plans.md) to write your own or [the JSON route catalog](routes.json) to connect a client.

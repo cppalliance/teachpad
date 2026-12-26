@@ -30,8 +30,8 @@ export const wording = {
       );
       return `Tree diagram, ${caption}: ${told.join("; ")}`;
     },
-    previous: "Previous section",
-    next: "Next section",
+    previous: "Previous",
+    next: "Next",
     pages: "Pages",
     scrollUp: "Scroll up",
     scrollDown: "Scroll down",
