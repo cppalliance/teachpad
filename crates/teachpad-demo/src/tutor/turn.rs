@@ -3,9 +3,7 @@
 use std::sync::Arc;
 
 use runvil_client::Model;
-use runvil_types::{
-    InferenceOptions, InferenceStopReason, Message, StreamDelta, ToolCall, ToolOffer, ToolReply,
-};
+use runvil_types::{InferenceStopReason, Message, StreamDelta, ToolCall, ToolOffer, ToolReply};
 use serde_json::{Value, json};
 use teachpad_session::{BlockId, ChatState, Frame, Session, StudentEvent, Version};
 
@@ -23,7 +21,7 @@ pub(super) async fn run(
     let snapshot = session.changes_since(Version::ZERO);
     let (chat, pages) = snapshot.frames().split_last().ok_or(FAILED)?;
     let (request, quiz) = match event {
-        StudentEvent::RegeneratePressed => (wording::REGENERATE.to_owned(), None),
+        StudentEvent::RegeneratePressed { .. } => (wording::REGENERATE.to_owned(), None),
         StudentEvent::QuizAnswered { quiz, .. } => (
             format!("{}\n{}", event.to_model_text(), wording::GRADE),
             Some(*quiz),
@@ -31,9 +29,15 @@ pub(super) async fn run(
         _ => (event.to_model_text(), None),
     };
     let context = serde_json::to_string(&(pages.last(), chat)).map_err(|_| FAILED)?;
+    let page = match event {
+        StudentEvent::UserMessage { page, .. } | StudentEvent::RegeneratePressed { page } => {
+            page.as_ref()
+        }
+        _ => None,
+    };
     let mut messages = vec![
-        Message::system(wording::INSTRUCTIONS),
-        Message::user(wording::request(&context, &request)),
+        Message::system(wording::instructions(page)),
+        Message::user(wording::request(&context, &request, page)),
     ];
     let tools = tools(quiz.is_some());
     for _ in 0..MAX_ROUNDS {
@@ -48,7 +52,7 @@ pub(super) async fn run(
                     progress.append_reply(&piece);
                 }
             }))
-            .options(InferenceOptions::default().with_effort("low"))
+            .options(super::model_options())
             .tools(&tools)
             .await
             .map_err(|error| provider_failure(&error))?;

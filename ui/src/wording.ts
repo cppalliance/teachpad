@@ -14,6 +14,25 @@ function listOf(names: readonly string[]): string {
 const recordingLabel = "Recording…";
 
 export const wording = {
+  review: {
+    mode: "Review mode",
+    composer: "Send a review note",
+    save: "Save review",
+    saving: "Saving note…",
+    organizing: "Organizing…",
+    loading: "Checking notes…",
+    count: (n: number): string =>
+      n === 1 ? "1 note saved" : `${n} notes saved`,
+    loadError: "Couldn’t check saved notes.",
+    postError: "Note unconfirmed. Retry before leaving.",
+    exportError: "Couldn’t organize the review. Your original notes are saved.",
+    tooLong: "This note is too long. Split it into shorter messages.",
+    retry: "Retry",
+    download: "Download Markdown",
+    formatted: "Review saved",
+    raw: "Saved original notes without AI formatting",
+    path: "Saved to",
+  },
   library: {
     brand: "TeachPad",
     title: "Lesson library",

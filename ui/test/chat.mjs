@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { afterEach, describe, it, mock } from "node:test";
 import { boot, studentFrames } from "./helpers/boot.mjs";
+import { connectPack } from "./helpers/pack.mjs";
 import { chatFrame, designDocument, pageFrame } from "./helpers/frames.mjs";
 import { findHtmlProblems } from "./helpers/html-rules.mjs";
 import { skeleton } from "./helpers/skeleton.mjs";
@@ -461,6 +462,34 @@ describe("the chat panel", () => {
         { type: "say", text: "Explain the last example" },
       ]);
       assert.equal(field.value, "");
+    });
+
+    it("captures the page at Send even when the transcript finishes on a later page", async (t) => {
+      app = await boot({ lesson: true });
+      const update = connectPack(app, t);
+      const first = {
+        id: "one",
+        number: 1,
+        title: "Snow",
+        system: "",
+        user: "",
+      };
+      const second = { ...first, id: "two", number: 2, title: "Sand" };
+      await update(first);
+      const transcript = Promise.withResolvers();
+      microphone(app.window, transcript.promise);
+      app.document.querySelector(".mic").click();
+      await settle();
+      app.document.querySelector(".send").click();
+      await update(second);
+      transcript.resolve("Snow is white");
+      await settle();
+      type(app.document.querySelector("#draft"), "Sand is yellow");
+      app.document.querySelector(".send").click();
+      assert.deepEqual(app.sent(), [
+        { type: "say", text: "Snow is white", page: first },
+        { type: "say", text: "Sand is yellow", page: second },
+      ]);
     });
 
     it("can send a recording from an empty draft", async () => {

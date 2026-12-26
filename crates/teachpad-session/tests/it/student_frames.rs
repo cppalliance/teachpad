@@ -54,6 +54,8 @@ async fn a_session_takes_every_frame_in_the_fixture() {
         "answer_text",
         "continue",
         "regenerate",
+        "say_on_page",
+        "regenerate_on_page",
     ];
     let mut heard = Vec::new();
     for name in order {
@@ -81,6 +83,8 @@ async fn a_session_takes_every_frame_in_the_fixture() {
             "Quiz b2, attempt 1: chose A \"First\" and C \"Third\". Correct.",
             "Quiz b3 (short answer), attempt 1: the student wrote \"My answer.\"",
             "The student pressed \"Continue to 3.3\" on page 1.",
+            "The student asked for the last reply again.",
+            "Help?",
             "The student asked for the last reply again.",
         ],
     );

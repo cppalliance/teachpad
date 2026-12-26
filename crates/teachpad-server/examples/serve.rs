@@ -1,7 +1,7 @@
 //! Serves the lesson library or a local preview for a browser.
 //!
 //! ```text
-//! cargo run -p teachpad-server --example serve -- [--lessons <folder> | --script <file>] [--fast] [--port <number>] [--ui <folder>]
+//! cargo run -p teachpad-server --example serve -- [--review] [--lessons <folder> | --script <file>] [--fast] [--port <number>] [--ui <folder>]
 //! ```
 //!
 //! It prints the address to open. `--lessons` uses a built catalog on disk.
@@ -18,7 +18,7 @@ use teachpad_demo::{Pace, run};
 use teachpad_server::{Options, bind, serve};
 use teachpad_session::Session;
 
-const USAGE: &str = "usage: serve [--lessons <folder> | --script <file>] [--fast] [--port <number>] [--ui <folder>]";
+const USAGE: &str = "usage: serve [--review] [--lessons <folder> | --script <file>] [--fast] [--port <number>] [--ui <folder>]";
 
 fn main() -> ExitCode {
     match start() {
@@ -35,6 +35,7 @@ fn main() -> ExitCode {
 struct Args {
     script: Option<PathBuf>,
     lessons: Option<PathBuf>,
+    review: bool,
     fast: bool,
     port: Option<u16>,
     ui: Option<PathBuf>,
@@ -65,6 +66,7 @@ impl Args {
                     }
                 }
                 "--fast" => args.fast = true,
+                "--review" if !args.review => args.review = true,
                 "--port" => {
                     let port = value()?;
                     let number = port
@@ -96,6 +98,9 @@ fn start() -> anyhow::Result<()> {
         Some(folder) => (Options::new().with_local_library(folder)?, None),
         None => Options::from_path(args.script.as_deref())?,
     };
+    if args.review {
+        options = options.with_review()?;
+    }
     let listener = bind(args.port)?;
     let address = listener
         .local_addr()
@@ -144,6 +149,7 @@ mod tests {
             [
                 "--port",
                 "8123",
+                "--review",
                 "--lessons",
                 "built catalog",
                 "--ui",
@@ -155,6 +161,7 @@ mod tests {
         .expect("local library arguments");
         assert_eq!(args.lessons, Some(PathBuf::from("built catalog")));
         assert_eq!(args.port, Some(8123));
+        assert!(args.review);
         assert_eq!(args.ui, Some(PathBuf::from("ui/dist")));
         assert!(args.script.is_none());
     }
@@ -162,6 +169,7 @@ mod tests {
     #[test]
     fn missing_or_conflicting_sources_are_rejected() {
         for args in [
+            vec!["--review", "--review"],
             vec!["--lessons"],
             vec!["--lessons", "--fast"],
             vec!["--lessons", "dist", "--script", "one.json"],

@@ -1,6 +1,9 @@
 //! One tutor per live session. Script playback and the browser never see a key.
 
+mod review;
 mod turn;
+
+pub use review::{ReviewError, format_review};
 
 use std::collections::BTreeMap;
 use std::time::Duration;
@@ -13,6 +16,24 @@ use crate::wording;
 
 const MODEL: &str = "gemini/gemini-4-hydrogen";
 const TURN_LIMIT: Duration = Duration::from_secs(90);
+
+async fn resolve_model() -> Result<Model, &'static str> {
+    // The platform keyring can block on an OS credential prompt.
+    tokio::task::spawn_blocking(|| {
+        let endpoints = KeyStore::open_default().endpoints()?;
+        Model::resolve(&endpoints, MODEL)
+    })
+    .await
+    .map_err(|_| wording::SETUP)?
+    .map_err(|error| {
+        tracing::warn!(code = ?error.code, "cannot configure Gemini");
+        wording::SETUP
+    })
+}
+
+fn model_options() -> runvil_types::InferenceOptions {
+    runvil_types::InferenceOptions::default().with_effort("low")
+}
 
 #[derive(Default)]
 pub(crate) struct Tutor {
@@ -32,7 +53,7 @@ impl Tutor {
                 answer: QuizAnswer::Picks { .. },
                 ..
             } => return,
-            StudentEvent::UserMessage { ref text } => text
+            StudentEvent::UserMessage { ref text, .. } => text
                 .strip_prefix("retry ")
                 .and_then(|id| self.pending.remove(id))
                 .unwrap_or(event),
@@ -66,17 +87,7 @@ impl Tutor {
         let model = if let Some(model) = &self.model {
             model
         } else {
-            // The platform keyring can block on an OS credential prompt.
-            let model = tokio::task::spawn_blocking(|| {
-                let endpoints = KeyStore::open_default().endpoints()?;
-                Model::resolve(&endpoints, MODEL)
-            })
-            .await
-            .map_err(|_| wording::SETUP)?
-            .map_err(|error| {
-                tracing::warn!(code = ?error.code, "cannot configure Gemini");
-                wording::SETUP
-            })?;
+            let model = resolve_model().await?;
             self.model.insert(model)
         };
         turn::run(model, session, event).await
@@ -203,6 +214,91 @@ mod tests {
             frames(&session)[2]["entries"][2]["text"],
             "Another approach."
         );
+    }
+
+    #[tokio::test]
+    async fn each_queued_message_carries_its_own_page_without_adding_it_to_chat() {
+        let (mut tutor, mut calls) = fixture(vec![
+            json!({"text":"First."}),
+            json!({"text":"Second."}),
+            json!({"text":"Third."}),
+            json!({"text":"Fourth."}),
+        ])
+        .await;
+        let (session, mut events) = Session::new();
+        session.assistant_message("Introduction.");
+        session.set_state(ChatState::Working);
+        for (id, kind) in [("one", "say"), ("two", "say"), ("three", "regenerate")] {
+            let mut frame = json!({
+                "type":kind, "page": {
+                    "id":id,"number":2,"title":format!("Title-{id}"),
+                    "system":format!("Advice-{id}"), "user":format!("Framing-{id}")
+                }
+            });
+            if kind == "say" {
+                frame["text"] = json!(format!("Question-{id}"));
+            }
+            session
+                .submit(serde_json::from_value(frame).expect("student frame"))
+                .await
+                .expect("queue");
+        }
+        session.say("Plain request").await.expect("plain message");
+        for id in ["one", "two", "three"] {
+            answer(&mut tutor, &session, &mut events).await;
+            let call = calls.try_recv().expect("request");
+            let system = call["systemInstruction"].to_string();
+            let user = call["contents"][0]["parts"][0]["text"]
+                .as_str()
+                .expect("user input");
+            assert!(system.contains(&format!("Advice-{id}")), "{call}");
+            assert!(!system.contains("Framing-"));
+            assert!(!user.contains("Advice-"));
+            assert!(user.contains(&format!("Title-{id}")));
+            assert!(user.contains(&format!("Framing-{id}")));
+            if id == "three" {
+                assert!(user.ends_with(wording::REGENERATE));
+            } else {
+                assert!(user.ends_with(&format!("Question-{id}")));
+            }
+        }
+        answer(&mut tutor, &session, &mut events).await;
+        for text in [
+            calls.try_recv().expect("plain request").to_string(),
+            json!(frames(&session)).to_string(),
+        ] {
+            assert!(
+                !text.contains("Advice-") && !text.contains("Framing-") && !text.contains("Title-")
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn reviews_use_a_separate_low_effort_request_without_tools() {
+        let notes =
+            json!([{"heading":"## Page 2 · Practice","notes":["Check the wording."]}]).to_string();
+        let markdown = "## Page 2 · Practice\n\n- Check the wording.";
+        let (tutor, mut calls) = fixture(vec![json!({"text":markdown}), json!({"text":" "})]).await;
+        let model = tutor.model.as_ref().expect("configured fixture");
+        assert_eq!(
+            review::request(model, &notes).await.expect("review"),
+            markdown
+        );
+        let call = calls.try_recv().expect("formatter request");
+        assert_eq!(
+            call["generationConfig"]["thinkingConfig"]["thinkingLevel"],
+            "LOW"
+        );
+        assert!(call.get("tools").is_none(), "{call}");
+        assert_eq!(call["contents"][0]["parts"][0]["text"], notes);
+        assert!(
+            call["systemInstruction"]
+                .to_string()
+                .contains("Copy each heading exactly once")
+        );
+        assert!(review::request(model, &notes).await.is_err());
+        assert!(format_review("[]").await.is_err());
+        assert!(format_review("invalid").await.is_err());
     }
 
     #[tokio::test]

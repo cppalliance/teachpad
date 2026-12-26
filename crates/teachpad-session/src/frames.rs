@@ -6,6 +6,7 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::PageContext;
 use crate::chat::Chat;
 use crate::lesson::{BlockId, Page, PageNumber};
 
@@ -81,7 +82,11 @@ pub struct StudentFrame(pub(crate) StudentKind);
 #[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
 pub(crate) enum StudentKind {
     /// A chat message.
-    Say { text: String },
+    Say {
+        text: String,
+        #[serde(default, deserialize_with = "optional_page")]
+        page: Option<PageContext>,
+    },
     /// An answer to a quiz: picks for a choice quiz, or text for a
     /// free-text quiz.
     Answer {
@@ -92,7 +97,18 @@ pub(crate) enum StudentKind {
     /// A press of the Continue button of a page.
     Continue { page: PageNumber },
     /// A press of Regenerate under the last tutor reply.
-    Regenerate,
+    Regenerate {
+        #[serde(default, deserialize_with = "optional_page")]
+        page: Option<PageContext>,
+    },
+}
+
+// A missing page means a plain turn. An explicit null or malformed page
+// must be rejected, just like the socket's generated TypeScript schema.
+fn optional_page<'de, D: serde::Deserializer<'de>>(
+    input: D,
+) -> Result<Option<PageContext>, D::Error> {
+    PageContext::deserialize(input).map(Some)
 }
 
 #[cfg(test)]
@@ -167,7 +183,25 @@ mod tests {
     fn the_fixture_holds_one_example_of_each_student_frame() {
         let parsed: BTreeMap<String, StudentFrame> =
             serde_json::from_str(STUDENT_FRAMES).expect("every example parses");
+        let page: PageContext = serde_json::from_value(json!({
+            "id": "section-2", "number": 2, "title": "Practice",
+            "system": "Offer a hint.", "user": "Focus on the first step."
+        }))
+        .expect("valid page");
         let expected = [
+            (
+                "regenerate_on_page",
+                StudentKind::Regenerate {
+                    page: Some(page.clone()),
+                },
+            ),
+            (
+                "say_on_page",
+                StudentKind::Say {
+                    text: "Help?".to_owned(),
+                    page: Some(page),
+                },
+            ),
             (
                 "answer_picks",
                 StudentKind::Answer {
@@ -198,10 +232,11 @@ mod tests {
                     page: serde_json::from_value(json!(1)).expect("1 is a page number"),
                 },
             ),
-            ("regenerate", StudentKind::Regenerate),
+            ("regenerate", StudentKind::Regenerate { page: None }),
             (
                 "say",
                 StudentKind::Say {
+                    page: None,
                     text: "Can you explain?".to_owned(),
                 },
             ),
@@ -219,6 +254,8 @@ mod tests {
             json!({ "type": "shout", "text": "Hello." }),
             json!({ "text": "A frame with no type." }),
             json!({ "type": "say" }),
+            json!({ "type": "say", "text": "Hi", "page": null }),
+            json!({ "type": "regenerate", "page": {} }),
             json!({ "type": "say", "text": "Hello.", "loud": true }),
             json!({ "type": "answer", "picks": [0] }),
             json!({ "type": "answer", "quiz": "7", "picks": [0] }),

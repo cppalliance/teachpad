@@ -276,6 +276,7 @@ async fn the_host_hears_a_message_a_press_of_continue_and_a_regenerate() {
     assert_eq!(
         events.recv().await,
         Some(StudentEvent::UserMessage {
+            page: None,
             text: "Can you explain?".to_owned()
         }),
     );
@@ -286,7 +287,10 @@ async fn the_host_hears_a_message_a_press_of_continue_and_a_regenerate() {
             label: "Continue to 3.3".to_owned()
         }),
     );
-    assert_eq!(events.recv().await, Some(StudentEvent::RegeneratePressed));
+    assert_eq!(
+        events.recv().await,
+        Some(StudentEvent::RegeneratePressed { page: None })
+    );
 }
 
 #[tokio::test]

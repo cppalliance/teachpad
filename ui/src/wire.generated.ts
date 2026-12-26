@@ -135,8 +135,16 @@ const Kind = z.discriminatedUnion("type", [
   }),
 ]);
 export const serverFrame = Kind;
+const PageContext = z.strictObject({
+    id: z.string().max(120).regex(/^[A-Za-z0-9._-]+$/),
+    number: z.int().min(1.0).max(100000.0),
+    system: z.string().max(2000),
+    title: z.string().max(160).regex(/\S/),
+    user: z.string().max(4000),
+});
 const StudentKind = z.discriminatedUnion("type", [
   z.strictObject({
+    page: PageContext.optional(),
     text: z.string(),
     type: z.literal("say"),
   }),
@@ -151,7 +159,9 @@ const StudentKind = z.discriminatedUnion("type", [
     type: z.literal("continue"),
   }),
   z.strictObject({
+    page: PageContext.optional(),
     type: z.literal("regenerate"),
   }),
 ]);
 export const studentFrame = StudentKind;
+export const pageContext = PageContext;

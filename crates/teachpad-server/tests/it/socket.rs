@@ -181,7 +181,11 @@ async fn two_clients_see_the_same_state() {
     one.next_of("chat").await;
     two.next_of("chat").await;
 
-    one.send(&json!({ "type": "say", "text": "Can you explain?" }))
+    let page = json!({
+        "id": "section-2", "number": 2, "title": "Practice",
+        "system": "Offer a hint.", "user": "Focus on the first step."
+    });
+    one.send(&json!({ "type": "say", "text": "Can you explain?", "page": page }))
         .await;
     let seen_by_one = one.next().await;
     let seen_by_two = two.next().await;
@@ -189,9 +193,12 @@ async fn two_clients_see_the_same_state() {
     assert_eq!(seen_by_one["entries"][0]["kind"], "user");
     assert_eq!(seen_by_one["entries"][0]["text"], "Can you explain?");
     assert_eq!(seen_by_one, seen_by_two);
+    assert!(!seen_by_one.to_string().contains("Offer a hint."));
+    assert!(seen_by_one["entries"][0].get("page").is_none());
     assert_eq!(
         served.next_event().await,
         StudentEvent::UserMessage {
+            page: Some(serde_json::from_value(page).expect("valid context")),
             text: "Can you explain?".to_owned()
         },
     );
@@ -228,6 +235,7 @@ async fn a_frame_the_server_cannot_use_is_skipped_and_the_connection_stays_up() 
     assert_eq!(
         served.next_event().await,
         StudentEvent::UserMessage {
+            page: None,
             text: "Still here.".to_owned()
         },
     );
@@ -249,6 +257,7 @@ async fn reconnect_restores_the_transcript_without_repeating_an_action() {
         assert_eq!(
             served.next_event().await,
             StudentEvent::UserMessage {
+                page: None,
                 text: text.to_owned()
             }
         );

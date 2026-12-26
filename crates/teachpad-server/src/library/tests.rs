@@ -61,10 +61,11 @@ async fn serve_fixture(folder: &std::path::Path, fixture: Router) -> Router {
     build(state(), Store::fixture(folder, base))
 }
 
-fn state() -> AppState {
+pub(super) fn state() -> AppState {
     let (_stop, stopping) = watch::channel(false);
     let (open, _closed) = mpsc::channel(1);
     AppState {
+        review_folder: None,
         library_folder: None,
         home: true,
         lesson: None,

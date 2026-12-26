@@ -25,6 +25,26 @@ If an update fails, **Offline** means the last verified library is ready to use.
 
 When you return to the same published pack in this tab, a lesson that supports checkpoints can resume your work if session storage is available. A changed download starts fresh. The server keeps the three most recently opened lessons in memory, each with its own tutor conversation shared across clients at that address. Closing the process clears these sessions. Save any work you want to keep using the lesson’s own export controls.
 
+## Review a lesson as an expert
+
+Launch the app with `--review`. Look for **Review mode** above the chat. This switch applies to the entire window, including lessons you open after returning Home.
+
+| Source | Command |
+| --- | --- |
+| Published library | `teachpad.exe --review` |
+| Local build | `teachpad.exe --review --lessons C:\path\to\teachpad-lessons\dist` |
+| One website archive | `teachpad.exe --review preview.teachpad` |
+| Browser from source | `cargo run -p teachpad-server --example serve -- --review` |
+
+1. Choose a lesson. In a review-aware pack use the lesson’s index to jump directly to a page, or press **Next** without solving the activity. The last page has no successor. The website controls navigation, so older packs can still have locks. Review uses a separate checkpoint. Normal student progress stays untouched.
+2. Type a comment or use the microphone, then press Send. Send fixes the page for that note, even while the last audio samples are still being processed. If you stop dictation for editing, Send uses the page visible when you submit the edited text. The chat still goes to the tutor. Only the messages you submit become notes. Unsent drafts, audio and tutor replies are excluded.
+3. Check the **notes saved** count. Each confirmed note updates a local Markdown file immediately. A failed write leaves the note available for **Retry**. Wait for confirmation before closing the app. Navigation can continue while the tutor replies.
+4. Select **Save review** to have Gemini organize the original notes into prose, lists or tables. This separate request sends the annotated page headings and notes. Check the saved path or choose **Download Markdown** for a copy. The document follows lesson order and skips pages without notes. If formatting fails, the original notes remain available. Retry Save when the provider is available.
+
+TeachPad manages one `review.md` for each lesson title and ID under **Documents → TeachPad Reviews**, using the home directory when there is no documents folder. The adjacent `notes.json` holds the original messages for recovery and further editing by the model. Reopening that lesson continues your review. A new note regenerates the unformatted document, so select **Save review** again when finished. Download a copy before hand-editing the Markdown. The notes stay on this computer. Anyone who can use this running review server shares the notebook.
+
+Local JSON scripts use a different renderer. Use a packaged website for expert review.
+
 ## Preview a development library
 
 In the [lessons repository](https://github.com/cppalliance/teachpad-lessons), run `npm ci` once and `npm run build` after editing the loose files. Point the app at the resulting directory containing `manifest.json`, covers and archives.

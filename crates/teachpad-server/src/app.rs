@@ -16,6 +16,7 @@ use crate::{assets, commands, cross_site, csp, socket};
 /// What every route can reach.
 #[derive(Debug, Clone)]
 pub(crate) struct AppState {
+    pub(crate) review_folder: Option<std::sync::Arc<std::path::Path>>,
     pub(crate) library_folder: Option<std::sync::Arc<std::path::Path>>,
     pub(crate) home: bool,
     pub(crate) lesson: Option<crate::LessonPack>,
@@ -109,6 +110,7 @@ pub(crate) mod testing {
         let (_stop, stopping) = watch::channel(false);
         let (open, _closed) = mpsc::channel(1);
         super::router(AppState {
+            review_folder: None,
             library_folder: None,
             home: false,
             lesson,

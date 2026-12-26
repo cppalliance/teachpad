@@ -1,6 +1,10 @@
 // Runtime validation and wire shapes come from the Rust frame types.
 import type * as z from "zod";
-import { serverFrame, type studentFrame } from "./wire.generated";
+import {
+  pageContext as pageSchema,
+  serverFrame,
+  type studentFrame,
+} from "./wire.generated";
 
 export type ServerFrame = z.infer<typeof serverFrame>;
 export type PageFrame = Extract<ServerFrame, { type: "page" }>;
@@ -19,6 +23,10 @@ export type TreeDiagramBlock = Extract<Block, { kind: "tree_diagram" }>;
 export type TimelineBlock = Extract<Block, { kind: "timeline" }>;
 export type ProgressBlock = Extract<Block, { kind: "progress" }>;
 export type SuccessBlock = Extract<Block, { kind: "success" }>;
+
+/** Validated snapshot of the lesson page at the time of a request. */
+export const pageContext = pageSchema;
+export type PageContext = z.infer<typeof pageContext>;
 
 // Rust accepts either field during parsing and rejects ambiguous answers
 // in Session::submit. Make the wrong shape unrepresentable at send sites.

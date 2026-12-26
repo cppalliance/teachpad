@@ -8,26 +8,30 @@ import { dictate, MicrophoneError } from "./dictation";
 import { Draft } from "./draft";
 import type { ChatStatus } from "./status";
 
+type Send = (text: string) => boolean;
+
 export class Composer {
   readonly form: HTMLFormElement;
   readonly mic: HTMLButtonElement;
   readonly #draft = new Draft();
   readonly #field = this.#draft.field;
   readonly #send: HTMLButtonElement;
-  readonly #onSend: (text: string) => void;
+  readonly #capture: () => Send;
   readonly #status: ChatStatus;
   #isDisabled = false;
+  #pending = false;
   #take: AbortController | null = null;
-  #stop: ((action: "review" | "send") => void) | null = null;
+  #stop: ((send?: Send) => void) | null = null;
 
-  constructor(status: ChatStatus, onSend: (text: string) => void) {
+  constructor(status: ChatStatus, capture: () => Send, review: boolean) {
     this.#status = status;
     window.addEventListener("pagehide", () => this.#cancel());
-    this.#onSend = onSend;
+    this.#capture = capture;
     this.form = el("form", "composer");
     this.form.setAttribute("autocomplete", "off");
 
-    const label = el("label", "visually-hidden", wording.chat.composer);
+    if (review) this.#field.placeholder = wording.review.composer;
+    const label = el("label", "visually-hidden", this.#field.placeholder);
     label.htmlFor = this.#field.id;
     this.#field.addEventListener("keydown", (event) => {
       if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
@@ -59,27 +63,34 @@ export class Composer {
 
   /** The student pressed Send, or Enter in the edit box. */
   submit(): void {
-    if (this.#isDisabled) return;
+    if (this.#isDisabled || this.#pending) return;
+    // Capture the page at Send. The final transcript can arrive on a later page.
     if (this.#take) {
-      this.#stop?.("send");
+      this.#stop?.(this.#capture());
       return;
     }
-    this.#sendDraft();
+    this.#sendDraft(this.#capture());
   }
 
-  #sendDraft(): void {
+  #sendDraft(send: Send): void {
     const text = this.#field.value.trim();
     if (text === "") return;
-    this.#field.value = "";
+    if (send(text) && !this.#pending) this.#field.value = "";
     this.#draw();
-    this.#onSend(text);
+  }
+
+  /** Preserve the original note through retries, until the host confirms it. */
+  pendingNote(text: string | null): void {
+    this.#pending = text !== null;
+    this.#field.value = text ?? "";
+    this.#draw();
   }
 
   /** A second press finishes a recording or cancels a pending request. */
   toggleRecording(): void {
-    if (this.#isDisabled) return;
+    if (this.#isDisabled || this.#pending) return;
     if (this.#stop) {
-      this.#stop("review");
+      this.#stop();
     } else if (this.#take) {
       this.#cancel();
     } else {
@@ -89,7 +100,7 @@ export class Composer {
   }
 
   async #dictate(signal: AbortSignal): Promise<void> {
-    let sendWhenReady = false;
+    let sendWhenReady: Send | undefined;
     this.#status.dictation("preparing");
     this.#draw();
     try {
@@ -97,8 +108,8 @@ export class Composer {
         requesting: () => this.#status.dictation("requesting"),
         started: (stop) => {
           this.#draft.begin();
-          this.#stop = (action) => {
-            sendWhenReady = action === "send";
+          this.#stop = (send) => {
+            sendWhenReady = send;
             stop();
           };
           this.#status.dictation("recording");
@@ -132,7 +143,7 @@ export class Composer {
         this.#field.focus();
       }
     }
-    if (sendWhenReady) this.#sendDraft();
+    if (sendWhenReady) this.#sendDraft(sendWhenReady);
   }
 
   #cancel(): void {
@@ -154,12 +165,14 @@ export class Composer {
   #draw(): void {
     const isRecording = this.#stop !== null;
     this.form.classList.toggle("recording", isRecording);
+    const disabled = this.#isDisabled || this.#pending;
+    // Unconfirmed notes remain selectable, even when Retry is the only action.
     this.form.classList.toggle("disabled", this.#isDisabled);
     this.#field.disabled = this.#isDisabled;
-    this.mic.disabled = this.#isDisabled;
+    if (this.#take === null) this.#field.readOnly = this.#pending;
+    this.mic.disabled = disabled;
     this.#send.disabled =
-      this.#isDisabled ||
-      (this.#take ? !isRecording : this.#field.value.trim() === "");
+      disabled || (this.#take ? !isRecording : this.#field.value.trim() === "");
     const send = isRecording ? wording.chat.sendRecording : wording.chat.send;
     this.#send.setAttribute("aria-label", send);
     this.#send.title = send;

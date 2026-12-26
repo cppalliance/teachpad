@@ -45,3 +45,4 @@ pub use crate::error::ScriptError;
 pub use crate::pace::Pace;
 pub use crate::player::{play, run};
 pub use crate::script::Script;
+pub use crate::tutor::{ReviewError, format_review};

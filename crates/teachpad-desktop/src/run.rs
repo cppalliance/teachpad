@@ -26,6 +26,7 @@ const STOP_GRACE: Duration = Duration::from_secs(3);
 ///
 /// The app opens the public library by default. Pass a pack or script to
 /// open one file, or `--lessons <folder>` to preview a built catalog.
+/// Add `--review` to annotate a packed website and bypass its learning gates.
 /// It prints the address it serves on. Everything that
 /// can fail on bad input runs before the window opens, and a failure is
 /// printed with its chain of causes.
@@ -49,14 +50,29 @@ pub fn run() -> ExitCode {
 }
 
 fn startup(args: &[OsString]) -> anyhow::Result<(Options, Option<Script>)> {
-    match args {
+    let mut source = args.to_vec();
+    let review = source.iter().position(|arg| arg == "--review");
+    if let Some(index) = review {
+        source.remove(index);
+    }
+    let (options, script) = match source.as_slice() {
         [] => Options::from_path(None),
         [flag, folder] if flag == "--lessons" => {
             Ok((Options::new().with_local_library(folder)?, None))
         }
-        [file] if file != "--lessons" => Options::from_path(Some(Path::new(file))),
-        _ => anyhow::bail!("usage: teachpad [--lessons <folder> | <file>]"),
-    }
+        [file] if file != "--lessons" && file != "--review" => {
+            Options::from_path(Some(Path::new(file)))
+        }
+        _ => anyhow::bail!("usage: teachpad [--review] [--lessons <folder> | <file>]"),
+    }?;
+    Ok((
+        if review.is_some() {
+            options.with_review()?
+        } else {
+            options
+        },
+        script,
+    ))
 }
 
 #[expect(
@@ -228,6 +244,22 @@ mod tests {
     #[test]
     fn startup_opens_the_library_without_a_script() {
         assert!(startup(&[]).expect("open library").1.is_none());
+    }
+
+    #[test]
+    fn review_is_opt_in_for_websites() {
+        let flag = OsString::from("--review");
+        assert!(
+            startup(std::slice::from_ref(&flag))
+                .expect("open review library")
+                .1
+                .is_none()
+        );
+        assert!(startup(&[flag.clone(), flag.clone()]).is_err());
+        let folder = tempfile::tempdir().expect("temp dir");
+        let script = folder.path().join("preview.json");
+        std::fs::write(&script, r#"[{"tool":"new_page"}]"#).expect("script");
+        assert!(startup(&[flag, script.into_os_string()]).is_err());
     }
 
     #[test]

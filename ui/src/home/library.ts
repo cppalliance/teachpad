@@ -108,12 +108,13 @@ function card(
 }
 
 /** Display the server's catalog instead of starting a lesson session. */
-export function showLibrary(main: HTMLElement): void {
+export function showLibrary(main: HTMLElement, review: boolean): void {
   document.body.className = "library";
   main.className = "library-main";
   const header = el("header", "library-header");
   const brand = el("div", "library-brand", text.brand);
   brand.prepend(mark());
+  if (review) brand.append(el("span", "library-review", wording.review.mode));
   const refresh = button("library-refresh", text.refresh);
   header.append(brand, refresh);
   main.before(header);

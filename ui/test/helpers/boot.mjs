@@ -65,6 +65,8 @@ export async function studentFrames() {
 export async function boot({
   lesson = false,
   home = false,
+  review = false,
+  session = {},
   address = "http://127.0.0.1:7910/",
 } = {}) {
   const html = await readFile(path.join(distDir, "index.html"), "utf8");
@@ -72,6 +74,9 @@ export async function boot({
     url: address,
     pretendToBeVisual: true,
   });
+  for (const [key, value] of Object.entries(session)) {
+    window.sessionStorage.setItem(key, value);
+  }
 
   const sockets = [];
   class FakeWebSocket {
@@ -186,6 +191,11 @@ export async function boot({
   if (lesson || home) {
     const marker = window.document.createElement("meta");
     marker.name = home ? "teachpad-home" : "teachpad-lesson";
+    window.document.head.append(marker);
+  }
+  if (review) {
+    const marker = window.document.createElement("meta");
+    marker.name = "teachpad-review";
     window.document.head.append(marker);
   }
   boots += 1;

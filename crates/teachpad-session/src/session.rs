@@ -14,7 +14,7 @@ use crate::error::{ActionError, CommandError};
 use crate::event::StudentEvent;
 use crate::frames::{Frame, StudentFrame, StudentKind};
 use crate::lesson::{BlockId, Command, Lesson, Misstep, PageNumber, Refusal};
-use crate::wording;
+use crate::{PageContext, wording};
 
 /// How many student events can wait for the host before the next student
 /// action has to wait for room.
@@ -330,12 +330,16 @@ impl Session {
     /// let heard = events.recv().await;
     /// assert_eq!(
     ///     heard,
-    ///     Some(StudentEvent::UserMessage { text: "Can you explain?".to_owned() }),
+    ///     Some(StudentEvent::UserMessage { page: None, text: "Can you explain?".to_owned() }),
     /// );
     /// # Ok(())
     /// # }
     /// ```
     pub async fn say(&self, text: &str) -> Result<(), ActionError> {
+        self.say_on_page(text, None).await
+    }
+
+    async fn say_on_page(&self, text: &str, page: Option<PageContext>) -> Result<(), ActionError> {
         let text = text.trim();
         self.act(|state, now| {
             if !state.chat.add(Speaker::User, text, now) {
@@ -343,6 +347,7 @@ impl Session {
             }
             state.touch_chat();
             Ok(StudentEvent::UserMessage {
+                page,
                 text: text.to_owned(),
             })
         })
@@ -500,16 +505,20 @@ impl Session {
     /// let (session, mut events) = Session::new();
     /// session.assistant_message("Read this section, then try the quiz.");
     /// session.regenerate().await?;
-    /// assert_eq!(events.recv().await, Some(StudentEvent::RegeneratePressed));
+    /// assert_eq!(events.recv().await, Some(StudentEvent::RegeneratePressed { page: None }));
     /// # Ok(())
     /// # }
     /// ```
     pub async fn regenerate(&self) -> Result<(), ActionError> {
+        self.regenerate_on_page(None).await
+    }
+
+    async fn regenerate_on_page(&self, page: Option<PageContext>) -> Result<(), ActionError> {
         self.act(|state, _now| {
             if !state.chat.has_reply() {
                 return Err(Misstep::NoReply);
             }
-            Ok(StudentEvent::RegeneratePressed)
+            Ok(StudentEvent::RegeneratePressed { page })
         })
         .await
     }
@@ -540,7 +549,7 @@ impl Session {
     /// ```
     pub async fn submit(&self, frame: StudentFrame) -> Result<(), ActionError> {
         match frame.0 {
-            StudentKind::Say { text } => self.say(&text).await,
+            StudentKind::Say { text, page } => self.say_on_page(&text, page).await,
             StudentKind::Answer {
                 quiz,
                 picks: Some(picks),
@@ -553,7 +562,7 @@ impl Session {
             } => self.answer_text(quiz, &text).await,
             StudentKind::Answer { quiz, .. } => Err(Misstep::AnswerShape { quiz }.into()),
             StudentKind::Continue { page } => self.press_continue(page).await,
-            StudentKind::Regenerate => self.regenerate().await,
+            StudentKind::Regenerate { page } => self.regenerate_on_page(page).await,
         }
     }
 
@@ -926,6 +935,7 @@ mod tests {
         assert_eq!(
             events.recv().await,
             Some(StudentEvent::UserMessage {
+                page: None,
                 text: "Can you explain?".to_owned()
             }),
         );
@@ -997,7 +1007,10 @@ mod tests {
         assert_eq!(frames[0]["page"]["continue_pressed"], json!(true));
 
         session.regenerate().await.expect("the tutor has replied");
-        assert_eq!(events.recv().await, Some(StudentEvent::RegeneratePressed));
+        assert_eq!(
+            events.recv().await,
+            Some(StudentEvent::RegeneratePressed { page: None })
+        );
         // Asking again changes nothing on the page or in the chat.
         assert_eq!(read(&session, Version::ZERO).1, after_press);
     }

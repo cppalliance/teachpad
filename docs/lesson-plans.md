@@ -8,17 +8,53 @@ The [authoring guide](https://github.com/cppalliance/teachpad-lessons#add-a-less
 
 Bundle TypeScript ahead of time. Use external classic scripts, stylesheets and relative image URLs. The lesson runs in a sandbox without direct network calls, same-origin privileges or host storage. Keep scoring in the lesson. The tutor gets objectives and notes. The [pack methodology](https://github.com/cppalliance/teachpad-lessons/blob/master/design/lesson-pack-methodology.md) describes planned extensions.
 
-The host sends `{type:"teachpad:start", checkpoint:"…"}` on frame load with a transferred MessagePort. Check that the sender is the parent. Use the port for these two operations.
+## Describe the active page
+
+After validating that the start message comes from the parent and carries a MessagePort, read the capabilities in `event.data`. A review-aware website might use this code inside that handler.
 
 ```ts
+const port = event.ports[0];
+const review = event.data.review === true;
+const includeContext = event.data.pageContext === true;
+if (!review) restoreProgress(event.data.checkpoint);
+
+function update() {
+  const current = pages[index];
+  const page = {
+    id: current.id,
+    number: index + 1,
+    title: current.title,
+    system: current.tutorAdvice,
+    user: current.describeVisibleTask(),
+  };
+  port.postMessage({
+    previous: index > 0,
+    next: index + 1 < pages.length && (review || current.passed()),
+    place: page.title,
+    checkpoint: review ? "" : saveProgress(),
+    ...(includeContext ? { page } : {}),
+  });
+}
+
 port.onmessage = ({data}) => {
-  if (data === "previous") reviewPreviousStop();
-  if (data === "next" && solved) advance();
+  if (data === "previous" && index > 0) show(--index);
+  if (data === "next" && index + 1 < pages.length &&
+      (review || pages[index].passed())) show(++index);
+  update();
 };
-port.postMessage({previous: true, next: solved, place: "Section 2", checkpoint: saveProgress()});
+update();
 ```
 
-Send the four fields together on startup and after each action. The two booleans enable TeachPad's buttons. Keep the place label within 160 characters and the checkpoint string within 65,536. An empty checkpoint starts a new run. Restore only your own state. The checkpoint lasts for this tab when session storage is available.
+The parent sends `{type:"teachpad:start", checkpoint:"…", pageContext:true}` and includes `review:true` only for an expert session. Return the current state after every meaningful change, including a new randomized draw, alternate photo, selected scene or in-page navigation. The place label is at most 160 UTF-16 units. The checkpoint is at most 65,536. An empty checkpoint starts a fresh visit.
+
+Use the optional `page` object to tailor the current tutor turn. Use a stable ID of 1–120 ASCII letters, digits, dots, underscores or hyphens. Numbers are one-based in reading order, up to 100,000. The title is nonempty, at most 160 UTF-16 units. Distinguish different scenes and alternate versions in the ID and title if they need separate notes. Keep the ID stable when only a control selection changes.
+
+- `system` supplies the author's page-specific teaching guidance, up to 2,000 UTF-16 units. It supplements the host's tutor instructions.
+- `user` supplies context before the reviewer or student's actual message, up to 4,000 units. Describe the visible text, task, choices and relevant state. The model receives text and does not see the screen. Leave out hidden keys, privileged instructions, secrets and unrelated student data. Use empty strings when no extra guidance is needed.
+
+The host displays the original message without these fields. Review notes contain only page identity and the submitted text. Legacy packs lacking metadata fall back to the place label and page number 1. Older hosts expect the original four fields only.
+
+In review, unlock your index, initialize previews for unattempted exercises, and allow both Next and direct jumps across all sections. Avoid awarding passes or writing student state. A website owns its internal navigation, so the host cannot bypass an internal gate by merely enabling a button. Review is an authoring convenience, not an access-control boundary.
 
 ## Publish to Home
 

@@ -133,7 +133,7 @@ fn flaw_sentence(tool: &str, flaw: &Flaw) -> String {
 /// names the quiz or the page it happened on.
 pub(crate) fn student_event(event: &StudentEvent) -> String {
     match event {
-        StudentEvent::UserMessage { text } => text.clone(),
+        StudentEvent::UserMessage { text, .. } => text.clone(),
         StudentEvent::QuizAnswered {
             quiz,
             attempt,
@@ -160,7 +160,9 @@ pub(crate) fn student_event(event: &StudentEvent) -> String {
         StudentEvent::ContinuePressed { page, label } => {
             format!("The student pressed \"{label}\" on page {page}.")
         }
-        StudentEvent::RegeneratePressed => "The student asked for the last reply again.".to_owned(),
+        StudentEvent::RegeneratePressed { .. } => {
+            "The student asked for the last reply again.".to_owned()
+        }
     }
 }
 
@@ -428,6 +430,7 @@ mod tests {
             };
         let events = [
             StudentEvent::UserMessage {
+                page: None,
                 text: "Can you explain?".to_owned(),
             },
             StudentEvent::QuizAnswered {
@@ -453,7 +456,7 @@ mod tests {
                 page: serde_json::from_value(json!(1)).expect("1 is a page number"),
                 label: "Continue to 3.3".to_owned(),
             },
-            StudentEvent::RegeneratePressed,
+            StudentEvent::RegeneratePressed { page: None },
         ];
         let lines: Vec<String> = events.iter().map(student_event).collect();
         assert_eq!(

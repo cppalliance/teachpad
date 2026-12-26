@@ -111,7 +111,13 @@ async fn serve(state: &AppState, file: UiFile) -> Response {
             } else {
                 "<head><meta name=\"teachpad-lesson\" content=\"./lesson\">"
             };
-            let html = String::from_utf8_lossy(&bytes).replacen("<head>", head, 1);
+            let marker = if state.review_folder.is_some() {
+                "<meta name=\"teachpad-review\" content=\"enabled\">"
+            } else {
+                ""
+            };
+            let html =
+                String::from_utf8_lossy(&bytes).replacen("<head>", &format!("{head}{marker}"), 1);
             axum::response::Html(html).into_response()
         }
         Some(bytes) => ([(header::CONTENT_TYPE, file.content_type())], bytes).into_response(),

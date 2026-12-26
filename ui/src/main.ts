@@ -16,9 +16,11 @@ function start(): void {
   if (pagePane === null || chatPane === null) {
     throw new Error("index.html is missing the page pane or the chat pane");
   }
+  const review =
+    document.querySelector('meta[name="teachpad-review"]') !== null;
   if (document.querySelector('meta[name="teachpad-home"]')) {
     chatPane.remove();
-    showLibrary(pagePane);
+    showLibrary(pagePane, review);
     return;
   }
   const send: SendFrame = (frame) => {
@@ -26,6 +28,8 @@ function start(): void {
   };
   const chat = new ChatView(chatPane, {
     send,
+    review,
+    page: () => (page instanceof Website ? page.context() : undefined),
     now: () => new Date(),
     copy: (text) => navigator.clipboard.writeText(text),
   });
@@ -35,7 +39,7 @@ function start(): void {
     chat.setPlace(chapter, section);
   };
   const page = document.querySelector('meta[name="teachpad-lesson"]')
-    ? new Website(pagePane, navigation, place)
+    ? new Website(pagePane, navigation, place, review)
     : new PageView(pagePane, send, navigation, place);
   const socket = new Socket(
     socketUrl(),

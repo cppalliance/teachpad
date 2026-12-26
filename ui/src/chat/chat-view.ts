@@ -6,10 +6,11 @@
 import "./chat.css";
 import { button, el, icon } from "../dom";
 import { renderInline, renderMarkdown } from "../markdown";
-import type { ChatEntry, ChatFrame, SendFrame } from "../protocol";
+import type { ChatEntry, ChatFrame, SendFrame, PageContext } from "../protocol";
 import { wording } from "../wording";
 import { Chips } from "./chips";
 import { Composer } from "./composer";
+import { Review } from "./review";
 import { ChatStatus } from "./status";
 
 // A time line shows before the first message and after a gap this long.
@@ -29,6 +30,8 @@ interface Run {
 /** What the chat needs from outside: the socket, the clock, the clipboard. */
 export interface ChatEdges {
   send: SendFrame;
+  review: boolean;
+  page: () => PageContext | undefined;
   now: () => Date;
   copy: (text: string) => Promise<void>;
 }
@@ -92,6 +95,7 @@ export class ChatView {
   readonly #log: HTMLElement;
   readonly #chips = new Chips();
   readonly #composer: Composer;
+  readonly #review?: Review;
   readonly #actions: HTMLElement;
   readonly #copyButton: HTMLButtonElement;
   readonly #speakButton: HTMLButtonElement;
@@ -143,9 +147,23 @@ export class ChatView {
       iconButton("regen", wording.chat.regenerate, "refresh"),
     );
 
-    this.#composer = new Composer(this.status, (text) => {
-      edges.send({ type: "say", text });
-    });
+    this.#composer = new Composer(
+      this.status,
+      () => {
+        const page = edges.page();
+        return (text) => {
+          if (this.#review && page && !this.#review.record(page, text))
+            return false;
+          edges.send({ type: "say", text, page });
+          return true;
+        };
+      },
+      edges.review,
+    );
+    if (edges.review) {
+      this.#review = new Review((note) => this.#composer.pendingNote(note));
+      root.append(this.#review.element);
+    }
     root.append(head, this.#log, this.#chips.element, this.#composer.form);
 
     // One listener of each kind for the panel finds what the student used.
@@ -168,7 +186,7 @@ export class ChatView {
   /** Keep the draft while disconnected. A reconnect never sends a message. */
   offline(retry: (() => void) | null): void {
     this.status.connection("offline");
-    this.#composer.setDisabled(true);
+    this.#composer.setDisabled(!this.#review);
     this.#chips.show([]);
     this.#actions.inert = true;
     if (this.#connection === null) {
@@ -233,7 +251,7 @@ export class ChatView {
     this.status.connection(frame.state);
     const busy = frame.state === "working" || frame.state === "streaming";
     if (preview || frame.state === "working") this.#showPending(preview);
-    this.#chips.show(frame.suggestions);
+    this.#chips.show(this.#review ? [] : frame.suggestions);
     this.#composer.setDisabled(busy);
     if (follow && (fresh.length > 0 || this.#pending !== null)) {
       this.#log.scrollTop = this.#log.scrollHeight;
@@ -314,7 +332,7 @@ export class ChatView {
   #press(pressed: HTMLButtonElement): void {
     const chip = this.#chips.textOf(pressed);
     if (chip !== null) {
-      this.#edges.send({ type: "say", text: chip });
+      this.#edges.send({ type: "say", text: chip, page: this.#edges.page() });
     } else if (pressed === this.#composer.mic) {
       this.#composer.toggleRecording();
     } else if (pressed === this.#copyButton) {
@@ -322,7 +340,7 @@ export class ChatView {
     } else if (pressed === this.#speakButton) {
       this.#toggleSpeaking();
     } else if (pressed.dataset["act"] === "regen") {
-      this.#edges.send({ type: "regenerate" });
+      this.#edges.send({ type: "regenerate", page: this.#edges.page() });
     }
   }
 

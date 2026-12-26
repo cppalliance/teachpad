@@ -38,6 +38,7 @@ mod error;
 mod event;
 mod frames;
 mod lesson;
+mod page_context;
 mod session;
 #[cfg(test)]
 mod wire;
@@ -49,4 +50,5 @@ pub use crate::error::{ActionError, CommandError, CommandErrorKind};
 pub use crate::event::{Pick, QuizAnswer, StudentEvent};
 pub use crate::frames::{Frame, StudentFrame};
 pub use crate::lesson::{BlockId, PageNumber, ResponseKind};
+pub use crate::page_context::PageContext;
 pub use crate::session::{Session, StudentEvents};

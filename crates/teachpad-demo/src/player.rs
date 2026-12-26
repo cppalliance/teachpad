@@ -160,7 +160,7 @@ async fn play_with(
                         step: number,
                         source,
                     })?;
-                let is_own = |event: &StudentEvent| matches!(event, StudentEvent::UserMessage { text: sent } if sent == text.trim());
+                let is_own = |event: &StudentEvent| matches!(event, StudentEvent::UserMessage { text: sent, page: None } if sent == text.trim());
                 take_own(events, host, is_own).await?;
             }
             Step::Answer { quiz, answer } => {

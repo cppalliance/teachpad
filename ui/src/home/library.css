@@ -42,9 +42,20 @@
   }
 
   .library-brand {
+    flex-wrap: wrap;
     font-size: 1.5rem;
     letter-spacing: -0.04em;
     font-weight: 650;
+  }
+
+  .library-review {
+    background: var(--gold);
+    color: var(--deep);
+    padding: 0.25rem 0.65rem;
+    border-radius: 0.4rem;
+    letter-spacing: 0.03em;
+    font-size: 0.875rem;
+    white-space: nowrap;
   }
 
   .library-main {

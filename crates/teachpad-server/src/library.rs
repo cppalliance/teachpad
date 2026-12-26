@@ -2,6 +2,7 @@
 //! from that catalog, never an arbitrary URL, filesystem path or script.
 
 mod release;
+mod review;
 mod store;
 
 use std::collections::VecDeque;
@@ -109,6 +110,7 @@ fn build(root: AppState, store: Store) -> Router {
         .route("/api/covers/{digest}", get(cover))
         .route("/api/lessons/{digest}", post(open))
         .route("/play/{digest}/ws", get(upgrade))
+        .merge(review::routes())
         .layer(middleware::from_fn(cross_site::guard))
         // The opaque sandbox needs to load its own relative assets.
         .route("/play/{digest}/", get(page))

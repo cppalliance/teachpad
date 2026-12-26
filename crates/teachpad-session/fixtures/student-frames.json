@@ -4,5 +4,13 @@
   "answer_select": { "type": "answer", "quiz": "b2", "picks": [0, 2] },
   "answer_text": { "type": "answer", "quiz": "b3", "text": "My answer." },
   "continue": { "type": "continue", "page": 1 },
-  "regenerate": { "type": "regenerate" }
+  "regenerate": { "type": "regenerate" },
+  "say_on_page": { "type": "say", "text": "Help?", "page": {
+    "id": "section-2", "number": 2, "title": "Practice",
+    "system": "Offer a hint.", "user": "Focus on the first step."
+  } },
+  "regenerate_on_page": { "type": "regenerate", "page": {
+    "id": "section-2", "number": 2, "title": "Practice",
+    "system": "Offer a hint.", "user": "Focus on the first step."
+  } }
 }

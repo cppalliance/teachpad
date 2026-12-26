@@ -11,6 +11,7 @@ The [TeachPad lessons repository](https://github.com/cppalliance/teachpad-lesson
 ## Documentation
 
 - [Use TeachPad](docs/using-teachpad.md) in a desktop window or a browser.
+- [Review a lesson](docs/using-teachpad.md#review-a-lesson-as-an-expert) with `teachpad.exe --review` and save page-by-page Markdown notes.
 - [Build a lesson plan](docs/lesson-plans.md) and preview a local pack.
 - [SPA server routes](docs/routes.json) lists HTTP and WebSocket operations, payloads and retry rules in JSON for LLMs and other clients.
 

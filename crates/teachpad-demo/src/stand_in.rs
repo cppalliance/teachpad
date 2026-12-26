@@ -41,7 +41,7 @@ impl<'a> StandIn<'a> {
                     self.mark(*quiz, *attempt)?;
                 }
             }
-            StudentEvent::ContinuePressed { .. } | StudentEvent::RegeneratePressed => {
+            StudentEvent::ContinuePressed { .. } | StudentEvent::RegeneratePressed { .. } => {
                 self.show(event);
             }
         }

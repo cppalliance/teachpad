@@ -3,7 +3,7 @@
   "baseUrl": "http://127.0.0.1:{port}",
   "discovery": "Use the address printed by the target desktop or browser process. By default / opens Home. With a local file it opens a preview. /commands and /ws refer to the root session. Each downloaded pack has a separate shared tutor session under /play/{digest}/.",
   "guard": {
-    "paths": ["/commands", "/ws", "/speech", "/speech/live", "/api/catalog", "/api/covers/{digest}", "/api/lessons/{digest}", "/play/{digest}/ws"],
+    "paths": ["/commands", "/ws", "/speech", "/speech/live", "/api/catalog", "/api/covers/{digest}", "/api/lessons/{digest}", "/play/{digest}/ws", "/review/notes", "/review/save", "/play/{digest}/review/notes", "/play/{digest}/review/save"],
     "origin": "Use the exact HTTP loopback origin including port. Native clients can omit Origin. Cross-site requests are refused.",
     "credentials": "No API key is required by these routes. Keep provider credentials in the host."
   },
@@ -15,7 +15,60 @@
     "order": ["GET /api/catalog", "POST /api/lessons/{digest}", "GET /play/{digest}/"],
     "errors": "404 means unknown or evicted. Refresh the catalog and select again. 502 means download or validation failed. No new lesson is active. Safe to retry."
   },
+  "review": {
+    "availability": "Start with --review. Use /review for a local website preview and /play/{digest}/review for an open library lesson. Disabled or unavailable returns 404.",
+    "page": "All five fields required. id matches ^[A-Za-z0-9._-]{1,120}$, number is an integer from 1 to 100000, title is nonblank. Maximum UTF-16 lengths are title 160, system 2000 and user 4000.",
+    "submission": "Use a fresh id matching ^[A-Za-z0-9-]{1,64}$ for each note and nonblank text up to 32768 UTF-8 bytes. Invalid fields return 422. Request body limit 256 KiB."
+  },
   "routes": [
+    {
+      "method": "GET",
+      "path": "/review/notes",
+      "purpose": "Read the number of saved notes and destination for this lesson.",
+      "success": {"status":200,"contentType":"application/json","bodyExample":{"count":1,"path":"…/review.md"}}
+    },
+    {
+      "method": "POST",
+      "path": "/review/notes",
+      "purpose": "Store the reviewer’s own words before submitting chat. Page guidance is excluded from the notebook.",
+      "contentType": "application/json",
+      "example": {"id":"note-1","page":{"id":"intro","number":1,"title":"Introduction","system":"Offer one hint at a time.","user":"The student is comparing the two examples."},"text":"Label the second example."},
+      "success": {"status":200,"contentType":"application/json","bodyExample":{"count":1,"path":"…/review.md"}},
+      "retry": "Repeat with the same ID and note. A different note under that ID returns 409."
+    },
+    {
+      "method": "POST",
+      "path": "/review/save",
+      "purpose": "Format annotated pages in lesson order. formatted=false returns the original notes when formatting is unavailable.",
+      "contentType": "application/json",
+      "example": {},
+      "success": {"status":200,"contentType":"application/json","bodyExample":{"count":1,"path":"…/review.md","formatted":true,"markdown":"# Lesson — Review\n\n## Page 1 · Introduction\n\n- Label the second example.\n"}},
+      "retry": "409 means no notes yet or a note arrived during formatting. Save again with the latest notes."
+    },
+    {
+      "method": "GET",
+      "path": "/play/{digest}/review/notes",
+      "purpose": "Read the number of saved notes and destination for this lesson.",
+      "success": {"status":200,"contentType":"application/json","bodyExample":{"count":1,"path":"…/review.md"}}
+    },
+    {
+      "method": "POST",
+      "path": "/play/{digest}/review/notes",
+      "purpose": "Store the reviewer’s own words before submitting chat. Page guidance is excluded from the notebook.",
+      "contentType": "application/json",
+      "example": {"id":"note-1","page":{"id":"intro","number":1,"title":"Introduction","system":"Offer one hint at a time.","user":"The student is comparing the two examples."},"text":"Label the second example."},
+      "success": {"status":200,"contentType":"application/json","bodyExample":{"count":1,"path":"…/review.md"}},
+      "retry": "Repeat with the same ID and note. A different note under that ID returns 409."
+    },
+    {
+      "method": "POST",
+      "path": "/play/{digest}/review/save",
+      "purpose": "Format annotated pages in lesson order. formatted=false returns the original notes when formatting is unavailable.",
+      "contentType": "application/json",
+      "example": {},
+      "success": {"status":200,"contentType":"application/json","bodyExample":{"count":1,"path":"…/review.md","formatted":true,"markdown":"# Lesson — Review\n\n## Page 1 · Introduction\n\n- Label the second example.\n"}},
+      "retry": "409 means no notes yet or a note arrived during formatting. Save again with the latest notes."
+    },
     {
       "method": "GET",
       "path": "/home",
@@ -163,7 +216,7 @@
       "maxClientMessageBytes": 65536,
       "maxClientFrameBytes": 65536,
       "clientToServer": [
-        { "type": "say", "text": "Can I have a hint?" },
+        { "type": "say", "text": "Can I have a hint?", "page": {"id":"intro","number":1,"title":"Introduction","system":"Offer one hint at a time.","user":"The student is comparing the two examples."} },
         { "type": "answer", "quiz": "b1", "picks": [1] },
         { "type": "answer", "quiz": "b2", "picks": [0, 2] },
         { "type": "answer", "quiz": "b3", "text": "My answer." },
@@ -173,6 +226,7 @@
       "rules": [
         "Use quiz IDs from page.blocks[].id. Send either zero-based picks or text according to the quiz type.",
         "Continue takes the newest one-based page number and requires an unpressed button on that page.",
+        "In either mode say and regenerate accept an optional page object as described in review.page. Only the model sees the page system guidance and user prefix. Chat frames do not persist notes.",
         "Live say, regenerate and free-text answers may invoke Gemini. Wait while chat.state is working or streaming. On unavailable the student can retry.",
         "Malformed JSON and refused actions are logged and skipped. There is no per-action acknowledgement or error frame."
       ],

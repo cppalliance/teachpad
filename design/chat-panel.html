@@ -9,6 +9,7 @@
 <link rel="stylesheet" href="../ui/src/chat/chat.css">
 <link rel="stylesheet" href="../ui/src/chat/composer.css">
 <link rel="stylesheet" href="../ui/src/chat/chips.css">
+<link rel="stylesheet" href="../ui/src/chat/review.css">
 <style>
 /* Sheet framing only. The design itself lives in the CSS files linked above,
    which the app bundles too, so the look has one home. */
@@ -142,6 +143,19 @@ body{background:var(--desk);color:var(--text);font-family:var(--sans);padding:32
         <button type="button" data-act="regen" aria-label="Regenerate" title="Regenerate"><svg aria-hidden="true"><use href="#i-refresh"/></svg></button>
       </div>
     </div></div></div>
+</div>
+
+<div class="band">Lesson review</div>
+<div class="cols">
+  <div class="spec"><div class="label">.review</div>
+    <div class="stage tight"><div class="review">
+      <strong class="review-mode">Review mode</strong>
+      <span role="status" class="review-status">3 notes saved</span>
+      <button type="button" class="review-retry" hidden>Retry</button>
+      <button type="button" class="review-save">Save review</button>
+      <div class="review-details"></div>
+    </div></div>
+  </div>
 </div>
 
 <div class="band">Composer</div>

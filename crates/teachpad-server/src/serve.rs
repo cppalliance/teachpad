@@ -34,6 +34,7 @@ use crate::error::BindError;
 /// ```
 #[derive(Debug, Clone, Default)]
 pub struct Options {
+    review_folder: Option<PathBuf>,
     ui_folder: Option<PathBuf>,
     lesson: Option<crate::LessonPack>,
     library: bool,
@@ -41,6 +42,32 @@ pub struct Options {
 }
 
 impl Options {
+    /// Enable expert review for a library or a single packed website. Notes are
+    /// saved under the user's documents folder, with a home directory fallback.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error for a script or when no user directory is available.
+    ///
+    /// # Examples
+    ///
+    /// ```no_run
+    /// use teachpad_server::Options;
+    /// let options = Options::new().with_library().with_review()?;
+    /// # Ok::<(), anyhow::Error>(())
+    /// ```
+    pub fn with_review(mut self) -> anyhow::Result<Self> {
+        anyhow::ensure!(
+            self.library || self.lesson.is_some(),
+            "review requires a library or a .teachpad website"
+        );
+        let documents = dirs::document_dir()
+            .or_else(dirs::home_dir)
+            .context("cannot locate a folder for review notes")?;
+        self.review_folder = Some(documents.join("TeachPad Reviews"));
+        Ok(self)
+    }
+
     /// Open the library by default, or preview a local pack or JSON script.
     /// Run the returned script with the root session only when one is present.
     ///
@@ -260,6 +287,7 @@ where
     });
     let speech = crate::speech::Service::default();
     let app = router(AppState {
+        review_folder: options.review_folder.map(Arc::from),
         home: options.library,
         library_folder: options.library_folder.map(Arc::from),
         lesson: options.lesson,

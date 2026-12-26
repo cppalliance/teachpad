@@ -1,0 +1,68 @@
+@layer reset, base, components, utilities;
+
+@layer components {
+  .review {
+    display: flex;
+    align-items: center;
+    flex: none;
+    flex-wrap: wrap;
+    gap: 0.4rem 0.7rem;
+    padding: 0.55rem 1rem;
+    max-height: 35vh;
+    overflow: auto;
+    background: var(--busy);
+    color: var(--bg);
+    font: 0.82rem/1.35 var(--sans);
+    overflow-wrap: anywhere;
+  }
+
+  .review-mode {
+    font-size: 0.9rem;
+  }
+
+  .review-status {
+    flex: 1 1 6.25rem;
+  }
+
+  .review-save,
+  .review-retry {
+    padding: 0.45rem 0.65rem;
+    border: 1px solid var(--bg);
+    background: var(--bg);
+    border-radius: 0.55rem;
+    color: var(--text);
+    font: inherit;
+    font-weight: 650;
+    cursor: pointer;
+  }
+
+  .review-save:disabled {
+    color: inherit;
+    background: transparent;
+    cursor: default;
+  }
+
+  .review-details:not(:empty) {
+    flex-basis: 100%;
+    padding-top: 0.45rem;
+    border-top: 1px solid currentcolor;
+  }
+
+  .review-download {
+    display: inline-block;
+    margin-inline-start: 0.5rem;
+    color: inherit;
+    text-underline-offset: 0.15em;
+  }
+
+  .review-path {
+    display: block;
+    margin-top: 0.25rem;
+    user-select: text;
+  }
+
+  .review :focus-visible {
+    outline: 2px solid var(--bg);
+    outline-offset: 2px;
+  }
+}

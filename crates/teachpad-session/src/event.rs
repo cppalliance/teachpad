@@ -1,7 +1,7 @@
 //! What the student did, as events for the host.
 
 use crate::lesson::{BlockId, PageNumber, ResponseKind};
-use crate::wording;
+use crate::{PageContext, wording};
 
 /// Something the student did.
 ///
@@ -15,6 +15,7 @@ use crate::wording;
 ///
 /// let event = StudentEvent::UserMessage {
 ///     text: "Can you explain?".to_owned(),
+///     page: None,
 /// };
 /// assert_eq!(event.to_model_text(), "Can you explain?");
 /// ```
@@ -24,6 +25,8 @@ pub enum StudentEvent {
     UserMessage {
         /// The message, as the student wrote it.
         text: String,
+        /// The page snapshot attached to this message only.
+        page: Option<PageContext>,
     },
     /// The student answered a quiz. This fires on every attempt, wrong ones
     /// included, which is how a host learns of a wrong answer.
@@ -43,7 +46,10 @@ pub enum StudentEvent {
         label: String,
     },
     /// The student asked for the last tutor reply again.
-    RegeneratePressed,
+    RegeneratePressed {
+        /// The page snapshot attached when the student pressed Regenerate.
+        page: Option<PageContext>,
+    },
 }
 
 impl StudentEvent {
