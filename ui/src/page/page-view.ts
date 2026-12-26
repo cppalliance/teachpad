@@ -41,7 +41,6 @@ interface DrawnBlock {
 interface DrawnPage {
   page: Page;
   scroller: HTMLElement;
-  article: HTMLElement;
   headTitle: HTMLElement;
   headNumber: HTMLElement;
   chapterNumber: HTMLElement;
@@ -49,8 +48,6 @@ interface DrawnPage {
   section: HTMLElement;
   blocks: Map<BlockId, DrawnBlock>;
   footnotes: HTMLElement;
-  previous: HTMLButtonElement;
-  forward: HTMLButtonElement;
 }
 
 export class PageView {
@@ -58,6 +55,9 @@ export class PageView {
   readonly #send: SendFrame;
   readonly #showPlace: ShowPlace;
   readonly #cues: ScrollCues;
+  readonly #navigation = el("nav", "page-end");
+  readonly #previous = button("btn neutral", wording.page.previous);
+  readonly #forward = button("btn continue");
   readonly #pages = new Map<PageNumber, DrawnPage>();
   // Each quiz form on a page, with what to do when the student acts on it.
   readonly #quizzes = new WeakMap<Element, Quiz>();
@@ -70,7 +70,16 @@ export class PageView {
     this.#showPlace = showPlace;
     const viewport = el("div", "viewport");
     this.#cues = new ScrollCues(viewport);
-    root.append(viewport);
+    this.#navigation.hidden = true;
+    this.#navigation.setAttribute("aria-label", wording.page.pages);
+    this.#navigation.append(this.#previous, this.#forward);
+    this.#previous.addEventListener("click", () => {
+      if (this.#shown !== null) this.#turnBy(this.#shown, -1);
+    });
+    this.#forward.addEventListener("click", () => {
+      if (this.#shown !== null) this.#goForward(this.#shown);
+    });
+    root.append(viewport, this.#navigation);
   }
 
   /** Takes one page as the server holds it now. */
@@ -92,14 +101,12 @@ export class PageView {
     drawHead(drawn);
     this.#drawBlocks(drawn);
     drawFootnotes(drawn);
-    for (const each of this.#pages.values()) {
-      this.#drawButtons(each);
-    }
     // A new page comes on screen when the student is on the newest page.
     // A student who reads an older page gets there with the forward button.
     if (this.#shown === null || (isNew && this.#shown === newest)) {
       this.#turnTo(number);
     } else if (this.#shown === number) {
+      this.#drawButtons(drawn.page);
       this.#showPlace(frame.page.chapter_number, frame.page.section_number);
     }
   }
@@ -124,22 +131,13 @@ export class PageView {
     const title = el("h1", "chapter-title");
     const section = el("h2");
     const footnotes = el("footer", "footnotes");
-    const previous = button("btn neutral", wording.page.previous);
-    const forward = button("btn continue");
-    const end = el("nav", "page-end");
-    end.setAttribute("aria-label", wording.page.pages);
-    end.append(previous, forward);
-    article.append(head, chapterNumber, title, section, footnotes, end);
+    article.append(head, chapterNumber, title, section, footnotes);
 
     // One listener of each kind for the page finds what the student used.
     article.addEventListener("click", (event) => {
       const pressed =
         event.target instanceof Element ? event.target.closest("button") : null;
-      if (pressed === previous) {
-        this.#turnBy(page.number, -1);
-      } else if (pressed === forward) {
-        this.#goForward(page.number);
-      } else if (pressed !== null) {
+      if (pressed !== null) {
         this.#quizOf(pressed)?.press(pressed);
       }
     });
@@ -160,7 +158,6 @@ export class PageView {
     return {
       page,
       scroller: this.#cues.addScroller(article),
-      article,
       headTitle,
       headNumber,
       chapterNumber,
@@ -168,8 +165,6 @@ export class PageView {
       section,
       blocks: new Map(),
       footnotes,
-      previous,
-      forward,
     };
   }
 
@@ -240,19 +235,14 @@ export class PageView {
    * is the tutor's Continue button. A button shows only when it has
    * somewhere to go.
    */
-  #drawButtons(drawn: DrawnPage): void {
-    const { page, previous, forward } = drawn;
+  #drawButtons(page: Page): void {
     const isNewest = page.number >= this.#pageCount;
-    previous.hidden = page.number <= 1;
-    if (isNewest) {
-      forward.textContent = page.continue_label ?? "";
-      forward.hidden = page.continue_label === undefined;
-      forward.disabled = page.continue_pressed;
-    } else {
-      forward.textContent = wording.page.next;
-      forward.hidden = false;
-      forward.disabled = false;
-    }
+    const label = isNewest ? page.continue_label : wording.page.next;
+    this.#previous.hidden = page.number <= 1;
+    this.#forward.textContent = label ?? "";
+    this.#forward.hidden = label === undefined;
+    this.#forward.disabled = isNewest && page.continue_pressed;
+    this.#navigation.hidden = this.#previous.hidden && this.#forward.hidden;
   }
 
   #goForward(number: PageNumber): void {
@@ -278,6 +268,7 @@ export class PageView {
     }
     this.#shown = number;
     this.#cues.show(drawn.scroller);
+    this.#drawButtons(drawn.page);
     this.#showPlace(drawn.page.chapter_number, drawn.page.section_number);
   }
 }

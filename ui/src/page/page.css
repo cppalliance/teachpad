@@ -105,7 +105,13 @@
     display: flex;
     justify-content: flex-end;
     gap: 10px;
-    margin-top: 1.4em;
+    width: 100%;
+    max-width: var(--page-w);
+    margin-inline: auto;
+    padding: 14px clamp(14px, 3vw, 38px);
+    border-top: 1px solid var(--rule);
+    background: var(--paper);
+    overflow-wrap: anywhere;
   }
 
   .btn {

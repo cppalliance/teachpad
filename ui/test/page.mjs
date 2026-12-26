@@ -19,7 +19,7 @@ const TEXT = "p:not([class])";
 /** The parts of a page that the page step draws: everything but quizzes. */
 function withoutQuizzes(article) {
   return [...article.children].filter(
-    (child) => !child.matches("form.quiz, nav.page-end, [data-sheet]"),
+    (child) => !child.matches("form.quiz, [data-sheet]"),
   );
 }
 
@@ -99,11 +99,26 @@ describe("the page", () => {
   });
 
   describe("the buttons at the foot", () => {
+    it("keeps one navigation bar outside the scrolling lesson across page turns", async () => {
+      await draw(pageFrame(1, 1, labeled()));
+      const root = app.document.querySelector(".textbook");
+      const nav = root.querySelector(":scope > .viewport + .page-end");
+      assert.ok(nav);
+      app.deliver(pageFrame(2, 2));
+      nav.querySelector(".btn.neutral").click();
+      assert.equal(root.querySelectorAll(".page-end").length, 1);
+      assert.equal(root.querySelector(".page-end"), nav);
+      assert.equal(
+        nav.querySelector(".btn.continue").textContent,
+        "Next section",
+      );
+    });
+
     it("match the design on the first page, with Previous out of sight", async () => {
       const design = await designDocument(DESIGN);
-      const article = await draw(pageFrame(1, 1, labeled()));
+      await draw(pageFrame(1, 1, labeled()));
       assert.equal(
-        skeleton(article.querySelector(".page-end")),
+        skeleton(app.document.querySelector(".textbook > .page-end")),
         skeleton(strip(sample(design, ".page-end (first page)"))),
       );
     });
@@ -111,9 +126,7 @@ describe("the page", () => {
     it("match the design on the newest page, after Continue, and on an earlier page", async () => {
       const design = await designDocument(DESIGN);
       const end = () =>
-        skeleton(
-          app.document.querySelector(".scroller:not([hidden]) .page-end"),
-        );
+        skeleton(app.document.querySelector(".textbook > .page-end"));
 
       await draw(pageFrame(1, 1), pageFrame(2, 2, labeled()));
       assert.equal(end(), skeleton(sample(design, ".page-end (newest page)")));
@@ -125,9 +138,7 @@ describe("the page", () => {
       );
 
       app.deliver(pageFrame(3, 3));
-      app.document
-        .querySelector(".scroller:not([hidden]) .page-end .btn.neutral")
-        .click();
+      app.document.querySelector(".textbook > .page-end .btn.neutral").click();
       assert.equal(
         end(),
         skeleton(strip(sample(design, ".page-end (earlier page)"))),
@@ -135,8 +146,11 @@ describe("the page", () => {
     });
 
     it("show nothing on a lone page with no Continue", async () => {
-      const article = await draw(pageFrame(1, 1));
-      const buttons = [...article.querySelectorAll(".page-end button")];
+      await draw(pageFrame(1, 1));
+      assert.ok(app.document.querySelector(".textbook > .page-end").hidden);
+      const buttons = [
+        ...app.document.querySelectorAll(".textbook > .page-end button"),
+      ];
       assert.deepEqual(
         buttons.map((button) => button.hidden),
         [true, true],
@@ -145,9 +159,9 @@ describe("the page", () => {
 
     it("send the Continue frame of the fixture", async () => {
       const fixture = await studentFrames();
-      const article = await draw(pageFrame(1, 1, labeled()));
+      await draw(pageFrame(1, 1, labeled()));
 
-      article.querySelector(".page-end .btn.continue").click();
+      app.document.querySelector(".textbook > .page-end .btn.continue").click();
 
       assert.deepEqual(app.sent(), [fixture.continue]);
     });
@@ -161,9 +175,7 @@ describe("the page", () => {
         app.document.querySelector(`.scroller:not([hidden]) article ${TEXT}`)
           .textContent;
       const press = (selector) =>
-        app.document
-          .querySelector(`.scroller:not([hidden]) .page-end ${selector}`)
-          .click();
+        app.document.querySelector(`.textbook > .page-end ${selector}`).click();
       assert.equal(shown(), "Page two.");
 
       press(".btn.neutral");
@@ -335,9 +347,7 @@ describe("the page", () => {
     const place = app.document.querySelector(".who-place");
     assert.equal(place.textContent, "Chapter 3 - Section 3.3");
 
-    app.document
-      .querySelector(".scroller:not([hidden]) .page-end .btn.neutral")
-      .click();
+    app.document.querySelector(".textbook > .page-end .btn.neutral").click();
     assert.equal(place.textContent, "Chapter 3 - Section 3.2");
   });
 });

@@ -48,6 +48,8 @@
   }
 
   .messages {
+    /* Keep the absolute screen-reader labels inside the scrolling log. */
+    position: relative;
     flex: 1;
     overflow-y: auto;
     padding: 18px 18px 8px;
