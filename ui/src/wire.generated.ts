@@ -128,6 +128,7 @@ const Kind = z.discriminatedUnion("type", [
   }),
   z.strictObject({
     entries: z.array(Entry),
+    preview: z.string().optional(),
     state: ChatState,
     suggestions: z.array(z.string()),
     type: z.literal("chat"),

@@ -1,10 +1,10 @@
-//! A bounded Gemini exchange. Only a complete reply may change the session.
+//! A bounded Gemini exchange. Only a complete reply enters the transcript.
 
 use std::sync::Arc;
 
 use runvil_client::Model;
 use runvil_types::{
-    InferenceOptions, InferenceStopReason, Message, ToolCall, ToolOffer, ToolReply,
+    InferenceOptions, InferenceStopReason, Message, StreamDelta, ToolCall, ToolOffer, ToolReply,
 };
 use serde_json::{Value, json};
 use teachpad_session::{BlockId, ChatState, Frame, Session, StudentEvent, Version};
@@ -42,8 +42,10 @@ pub(super) async fn run(
         let reply = model
             .infer(&messages)
             .on_event(Arc::new(move |event| {
-                if event.into_delta().is_some() {
-                    progress.set_state(ChatState::Streaming);
+                if quiz.is_none()
+                    && let Some(StreamDelta::Text(piece)) = event.into_delta()
+                {
+                    progress.append_reply(&piece);
                 }
             }))
             .options(InferenceOptions::default().with_effort("low"))

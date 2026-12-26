@@ -37,7 +37,7 @@ Press the stop icon while waiting for permission or transcription to cancel. If 
 
 ## Read the status light
 
-The footer under the chat shares the bottom row with the lesson buttons. Green means the session is connected and ready for input. The light alternates between green and yellow during a request. **Thinking** changes to **Receiving** when the model begins to stream. Replies appear once complete. A gray light with a message indicates a disconnected session or a failed request. Gemini credentials are checked on demand.
+The footer under the chat shares the bottom row with the lesson buttons. Green means the session is connected and ready for input. The light alternates between green and yellow during a request. **Thinking** changes to **Receiving** as the first words appear. The reply grows in one bubble. Scroll up to read earlier messages or return to the bottom to follow the reply. A gray light with a message indicates a disconnected session or a failed request. Gemini credentials are checked on demand.
 
 ## Connect the tutor
 

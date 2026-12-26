@@ -188,6 +188,30 @@ impl Session {
         Ok(wording::receipt(&receipt))
     }
 
+    /// Extends the visible reply while the tutor is working. Each snapshot
+    /// carries the full preview separately from the transcript. Finishing
+    /// the reply or leaving the streaming state clears the preview.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use teachpad_session::{ChatState, Session};
+    ///
+    /// let (session, _events) = Session::new();
+    /// session.set_state(ChatState::Working);
+    /// session.append_reply("Two ");
+    /// session.append_reply("pairs");
+    /// session.assistant_message("Two pairs make four.");
+    /// session.set_state(ChatState::AwaitingInput);
+    /// ```
+    pub fn append_reply(&self, piece: &str) {
+        self.lock(|state| {
+            if state.chat.append_reply(piece) {
+                state.touch_chat();
+            }
+        });
+    }
+
     /// Adds a tutor reply to the chat: a gray bubble on the left.
     ///
     /// The text is markdown. Text that holds only whitespace adds nothing.

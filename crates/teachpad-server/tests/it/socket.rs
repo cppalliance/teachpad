@@ -57,6 +57,35 @@ fn quiz() -> serde_json::Value {
 }
 
 #[tokio::test]
+async fn a_reconnecting_reader_gets_the_reply_so_far_and_only_one_final_entry() {
+    use teachpad_session::ChatState;
+
+    let served = Served::start();
+    let mut client = served.connect().await;
+    client.next_of("chat").await;
+    served.session.set_state(ChatState::Working);
+    served.session.append_reply("Two ");
+    let mut first = client.next_of("chat").await;
+    if first["state"] == "working" {
+        first = client.next_of("chat").await;
+    }
+    assert_eq!(first["preview"], "Two ");
+    assert_eq!(first["entries"], json!([]));
+    served.session.append_reply("pairs");
+    let mut second = served.connect().await;
+    let partial = second.next_of("chat").await;
+    assert_eq!(partial["state"], "streaming");
+    assert_eq!(partial["preview"], "Two pairs");
+    served.session.assistant_message("Two pairs make four.");
+    served.session.set_state(ChatState::AwaitingInput);
+    let complete = second.next_of("chat").await;
+    assert!(complete.get("preview").is_none());
+    assert_eq!(complete["entries"].as_array().expect("entries").len(), 1);
+    assert_eq!(complete["entries"][0]["text"], "Two pairs make four.");
+    served.stop().await;
+}
+
+#[tokio::test]
 async fn a_new_connection_gets_every_page_and_then_the_chat() {
     let served = Served::start();
     for (tool, args) in [

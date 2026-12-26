@@ -179,6 +179,52 @@ describe("the chat panel", () => {
     assert.equal(panel.querySelector(".field-area").disabled, false);
   });
 
+  it("streams Markdown into one bubble and copies only the complete reply", async () => {
+    const entries = [student("How many?")];
+    const panel = await draw(chatFrame({ state: "working", entries }));
+    const stream = (preview) =>
+      app.deliver(chatFrame({ state: "streaming", entries, preview }));
+    stream("Two ");
+    assert.equal(panel.querySelector(".typing"), null);
+    const bubble = panel.querySelector(".bubble.in");
+    assert.equal(bubble.textContent.trim(), "Two");
+    stream("Two **pairs**");
+    assert.equal(panel.querySelector(".bubble.in"), bubble);
+    assert.equal(bubble.querySelector("strong").textContent, "pairs");
+    assert.equal(panel.querySelector(".actions"), null);
+    assert.equal(panel.querySelector("#draft").disabled, true);
+    const final = "Two **pairs** make four.";
+    app.deliver(chatFrame({ entries: [...entries, tutor(final)] }));
+    assert.equal(panel.querySelectorAll(".bubble.in").length, 1);
+    assert.equal(panel.querySelector(".bubble.in"), bubble);
+    assert.equal(bubble.textContent.trim(), "Two pairs make four.");
+    panel.querySelector('[data-act="copy"]').click();
+    assert.deepEqual(app.clipboard.texts, [final]);
+    assert.equal(panel.querySelector("#draft").disabled, false);
+  });
+
+  it("discards an interrupted preview and respects a reader scrolling up", async () => {
+    const entries = [student("Why?")];
+    const panel = await draw(
+      chatFrame({ state: "streaming", entries, preview: "Partial" }),
+    );
+    const log = panel.querySelector(".messages");
+    Object.defineProperty(log, "scrollHeight", { value: 1500 });
+    log.scrollTop = 100;
+    app.deliver(
+      chatFrame({ state: "streaming", entries, preview: "Partial text" }),
+    );
+    assert.equal(log.scrollTop, 100);
+    app.deliver(
+      chatFrame({
+        state: "unavailable",
+        entries: [...entries, notice("Try again")],
+      }),
+    );
+    assert.equal(panel.querySelector(".bubble.in"), null);
+    assert.match(log.textContent, /Try again/);
+  });
+
   it("tracks the tutor stream, failure and reconnect in the app footer", async () => {
     await draw();
     const status = app.document.querySelector(".app > .tutor-status");

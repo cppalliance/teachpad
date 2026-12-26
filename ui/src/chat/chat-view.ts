@@ -100,7 +100,7 @@ export class ChatView {
   #run: Run | null = null;
   #lastAt: number | null = null;
   #newestReply: { message: HTMLElement; text: string } | null = null;
-  #typing: HTMLElement | null = null;
+  #pending: { row: HTMLElement; bubble: HTMLElement } | null = null;
   #connection: HTMLElement | null = null;
 
   constructor(root: HTMLElement, edges: ChatEdges) {
@@ -194,6 +194,10 @@ export class ChatView {
 
   /** Takes the chat as the server holds it now. */
   show(frame: ChatFrame): void {
+    const follow =
+      this.#pending === null ||
+      this.#log.scrollHeight - this.#log.clientHeight - this.#log.scrollTop <
+        32;
     this.#connection?.remove();
     this.#connection = null;
     this.#actions.inert = false;
@@ -209,34 +213,55 @@ export class ChatView {
       this.#lastAt = null;
       this.#newestReply = null;
     }
-    this.#typing?.remove();
-    this.#typing = null;
     const fresh = frame.entries.slice(this.#drawn.length);
-    for (const entry of fresh) {
-      this.#add(entry);
+    const preview = frame.state === "streaming" ? frame.preview : undefined;
+    const finishing =
+      isSameChat && fresh[0]?.kind === "assistant" && !preview
+        ? this.#pending?.bubble
+        : undefined;
+    if (this.#pending && (!isSameChat || fresh.length || !preview)) {
+      this.#pending.row.remove();
+      this.#pending = null;
+    }
+    for (const [index, entry] of fresh.entries()) {
+      this.#add(entry, index === 0 ? finishing : undefined);
     }
     this.#drawn = entries;
-    if (this.#newestReply !== null) {
+    if (fresh.length && this.#newestReply !== null) {
       this.#newestReply.message.append(this.#actions);
     }
     this.status.connection(frame.state);
     const busy = frame.state === "working" || frame.state === "streaming";
-    if (busy) {
-      this.#typing = message("assistant");
-      const dots = el("div", "bubble in tail typing");
-      dots.append(
+    if (preview || frame.state === "working") this.#showPending(preview);
+    this.#chips.show(frame.suggestions);
+    this.#composer.setDisabled(busy);
+    if (follow && (fresh.length > 0 || this.#pending !== null)) {
+      this.#log.scrollTop = this.#log.scrollHeight;
+    }
+  }
+
+  #showPending(preview?: string): void {
+    if (!this.#pending) {
+      const row = message("assistant");
+      const bubble = el("div", "bubble in tail");
+      row.append(bubble);
+      this.#log.append(row);
+      this.#pending = { row, bubble };
+    }
+    const { row, bubble } = this.#pending;
+    if (preview) {
+      // Announce the final entry once instead of reading every revision.
+      row.setAttribute("aria-hidden", "true");
+      bubble.classList.remove("typing");
+      bubble.replaceChildren(...renderMarkdown(preview, true));
+    } else {
+      bubble.classList.add("typing");
+      bubble.append(
         el("span", "typing-dot"),
         el("span", "typing-dot"),
         el("span", "typing-dot"),
         el("span", "visually-hidden", wording.chat.typing),
       );
-      this.#typing.append(dots);
-      this.#log.append(this.#typing);
-    }
-    this.#chips.show(frame.suggestions);
-    this.#composer.setDisabled(busy);
-    if (fresh.length > 0 || this.#typing !== null) {
-      this.#log.scrollTop = this.#log.scrollHeight;
     }
   }
 
@@ -245,7 +270,7 @@ export class ChatView {
     this.#place.textContent = wording.chat.place(chapter, section);
   }
 
-  #add(entry: ChatEntry): void {
+  #add(entry: ChatEntry, pending?: HTMLElement): void {
     if (this.#lastAt === null || entry.at - this.#lastAt >= GAP_MS) {
       this.#log.append(timeLine(entry.at, this.#edges.now()));
       this.#run = null;
@@ -267,12 +292,12 @@ export class ChatView {
     }
     const run = this.#run.message;
     run.querySelector(".bubble.tail")?.classList.remove("tail");
-    const bubble = el(
-      "div",
-      speaker === "assistant" ? "bubble in tail" : "bubble out tail",
-    );
+    const bubble =
+      pending ??
+      el("div", speaker === "assistant" ? "bubble in tail" : "bubble out tail");
     if (speaker === "assistant") {
-      bubble.append(...renderMarkdown(entry.text, true));
+      bubble.classList.remove("typing");
+      bubble.replaceChildren(...renderMarkdown(entry.text, true));
       this.#newestReply = { message: run, text: entry.text };
     } else {
       // What the student typed is shown as typed.

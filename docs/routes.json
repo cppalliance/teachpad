@@ -104,7 +104,7 @@
         { "type": "chat", "state": "awaiting_input", "entries": [{ "kind": "assistant", "text": "Try the question.", "at": 1795300000000 }], "suggestions": [] }
       ],
       "snapshot": "On connect, receive all existing pages in order, then the chat. Later frames replace one page by page.number or the whole chat. Intermediate states can be skipped.",
-      "chat": { "states": ["working", "streaming", "unavailable", "awaiting_input"], "entryKinds": ["user", "assistant", "notice"], "at": "Unix milliseconds" },
+      "chat": { "states": ["working", "streaming", "unavailable", "awaiting_input"], "preview": "Optional Markdown containing the complete visible reply so far while streaming. Replace the previous preview on each snapshot. Only entries are committed.", "entryKinds": ["user", "assistant", "notice"], "at": "Unix milliseconds" },
       "reconnect": "Reconnect to the same URL for a fresh snapshot. Never replay student actions automatically."
     }
   ],

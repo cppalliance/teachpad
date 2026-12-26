@@ -5,8 +5,7 @@ use serde::Serialize;
 
 /// Whether the tutor is at work on a reply.
 ///
-/// While the tutor works, the UI shows the typing dots and locks the
-/// composer.
+/// The UI locks the composer and shows dots until the first reply text arrives.
 ///
 /// # Examples
 ///
@@ -63,6 +62,9 @@ pub(crate) struct Entry {
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize)]
 pub(crate) struct Chat {
     state: ChatState,
+    // Snapshots can skip updates, so each contains the whole reply so far.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    preview: String,
     /// The chips above the composer. A chip sends its text as a message.
     suggestions: Vec<String>,
     entries: Vec<Entry>,
@@ -76,6 +78,9 @@ impl Chat {
         if text.is_empty() {
             return false;
         }
+        if kind == Speaker::Assistant {
+            self.preview.clear();
+        }
         self.entries.push(Entry {
             kind,
             text: text.to_owned(),
@@ -84,9 +89,21 @@ impl Chat {
         true
     }
 
+    pub(crate) fn append_reply(&mut self, piece: &str) -> bool {
+        if piece.is_empty() || !matches!(self.state, ChatState::Working | ChatState::Streaming) {
+            return false;
+        }
+        self.state = ChatState::Streaming;
+        self.preview.push_str(piece);
+        true
+    }
+
     /// Sets whether the tutor is at work, and says whether that changed.
     pub(crate) fn set_state(&mut self, state: ChatState) -> bool {
         let changed = self.state != state;
+        if state != ChatState::Streaming {
+            self.preview.clear();
+        }
         self.state = state;
         changed
     }
@@ -120,6 +137,26 @@ mod tests {
     use super::*;
 
     use serde_json::json;
+
+    #[test]
+    fn partial_replies_never_become_history_on_a_tool_round_failure_or_cancellation() {
+        for next in [
+            ChatState::Working,
+            ChatState::Unavailable,
+            ChatState::AwaitingInput,
+        ] {
+            let mut chat = Chat::default();
+            chat.set_state(ChatState::Working);
+            assert!(chat.append_reply("One"));
+            assert!(chat.append_reply(" "));
+            assert!(chat.append_reply("two"));
+            assert_eq!(chat.preview, "One two");
+            assert!(!chat.has_reply());
+            assert!(chat.set_state(next));
+            assert!(chat.preview.is_empty());
+            assert!(chat.entries.is_empty());
+        }
+    }
 
     #[test]
     fn a_new_chat_awaits_input_and_holds_nothing() {
