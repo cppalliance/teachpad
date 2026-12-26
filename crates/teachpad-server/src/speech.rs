@@ -1,6 +1,8 @@
 //! One local decoder per server. A transcript goes only to the requesting
 //! window, which keeps it as a draft until the student sends it.
 
+mod live;
+
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -35,8 +37,15 @@ impl Service {
         {
             return Err(Refusal::InvalidAudio);
         }
-        let engine = self
-            .0
+        self.engine()
+            .await?
+            .transcribe(wav, "")
+            .await
+            .map_err(failure)
+    }
+
+    async fn engine(&self) -> Result<&Speech, Refusal> {
+        self.0
             .get_or_try_init(|| async {
                 let home = std::env::home_dir().ok_or(Refusal::SpeechUnavailable)?;
                 let cancel = CancellationToken::new();
@@ -45,8 +54,7 @@ impl Service {
                     .await
                     .map_err(failure)
             })
-            .await?;
-        engine.transcribe(wav, "").await.map_err(failure)
+            .await
     }
 
     pub(crate) async fn shutdown(&self) {
@@ -71,7 +79,9 @@ fn failure(error: runvil_speech::Error) -> Refusal {
 }
 
 pub(crate) fn routes() -> Router<AppState> {
-    Router::new().route(PATH, post(transcribe))
+    Router::new()
+        .route(PATH, post(transcribe))
+        .route("/speech/live", axum::routing::get(live::upgrade))
 }
 
 async fn transcribe(

@@ -3,7 +3,7 @@
   "baseUrl": "http://127.0.0.1:{port}",
   "discovery": "Use the address printed by the target desktop or browser process. Each process owns one in-memory session shared by all clients.",
   "guard": {
-    "paths": ["/commands", "/ws", "/speech"],
+    "paths": ["/commands", "/ws", "/speech", "/speech/live"],
     "origin": "Use the exact HTTP loopback origin including port. Native clients can omit Origin. Cross-site requests are refused.",
     "credentials": "No API key is required by these routes. Keep provider credentials in the host."
   },
@@ -58,6 +58,16 @@
       "request": { "encoding": "WAV PCM16", "channels": 1, "sampleRateHz": 16000, "maxBytes": 4194304 },
       "success": { "status": 200, "bodyExample": { "text": "What does neutral mean?" } },
       "retry": "No lesson or chat state changes. Retry the recording if needed. First use can download local models."
+    },
+    {
+      "method": "GET",
+      "path": "/speech/live",
+      "upgrade": "websocket",
+      "url": "ws://127.0.0.1:{port}/speech/live",
+      "purpose": "One private dictation per socket. Wait for ready before opening the microphone.",
+      "client": "Send binary 24 kHz mono signed PCM16 little-endian chunks (up to 48000 bytes each, 120 seconds total), then the text frame commit. Close to cancel.",
+      "server": "JSON objects with type ready, hypothesis (revision, stable, tentative), final (text), or error. Each hypothesis replaces the previous one. Only final is authoritative. Empty final text means no speech.",
+      "retry": "On error or disconnect, open a new socket for a new recording. No chat message is sent by this route."
     },
     {
       "method": "GET",
