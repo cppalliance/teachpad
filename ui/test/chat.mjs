@@ -249,7 +249,9 @@ describe("the chat panel", () => {
       assert.equal(skeleton(composer), look(".composer (typing, send ready)"));
 
       type(field, "");
+      const mic = microphone(app.window);
       composer.querySelector(".mic").click();
+      await settle();
       mock.timers.tick(7000);
       assert.equal(
         app.document.querySelector(".tutor-status").dataset.state,
@@ -262,10 +264,90 @@ describe("the chat panel", () => {
       );
 
       composer.querySelector(".mic").click();
+      await settle();
+      assert.equal(mic.stopped, 1);
       assert.equal(skeleton(composer), look(".composer (empty, send dimmed)"));
       assert.equal(
         composer.querySelector(".mic use").getAttribute("href"),
         "#i-mic",
+      );
+    });
+
+    it("stops the mic, posts mono PCM and keeps the transcript in the draft", async () => {
+      const panel = await draw(chatFrame());
+      const mic = microphone(app.window, "my question");
+      const field = panel.querySelector("#draft");
+      type(field, "Here is");
+      panel.querySelector(".mic").click();
+      await settle();
+      panel.querySelector(".mic").click();
+      await settle();
+      assert.equal(mic.stopped, 1);
+      assert.equal(mic.url, "/speech");
+      assert.equal(mic.request.headers["Content-Type"], "audio/wav");
+      const wav = new DataView(mic.request.body);
+      assert.equal(wav.getUint16(22, true), 1);
+      assert.equal(wav.getUint32(24, true), 16000);
+      assert.equal(wav.getUint16(34, true), 16);
+      assert.equal(wav.getInt16(44, true), 16384);
+      assert.equal(field.value, "Here is my question");
+      assert.deepEqual(app.sent(), []);
+      assert.equal(panel.querySelector(".send").disabled, false);
+    });
+
+    it("recovers from a denied microphone and cancels recording on disconnect", async () => {
+      const panel = await draw(chatFrame());
+      const field = panel.querySelector("#draft");
+      type(field, "Keep this");
+      const mic = microphone(app.window, "discard");
+      const media = app.window.navigator.mediaDevices;
+      const grant = media.getUserMedia;
+      media.getUserMedia = async () => {
+        throw new Error("Denied");
+      };
+      panel.querySelector(".mic").click();
+      await settle();
+      assert.equal(
+        app.document.querySelector(".tutor-status").dataset.state,
+        "micError",
+      );
+      assert.equal(field.disabled, false);
+      media.getUserMedia = grant;
+      panel.querySelector(".mic").click();
+      await settle();
+      app.socket.drop();
+      await settle();
+      assert.equal(mic.stopped, 1);
+      assert.equal(mic.request, undefined);
+      assert.equal(field.value, "Keep this");
+    });
+
+    it("releases a late permission grant without recording after cancellation", async () => {
+      const panel = await draw(chatFrame());
+      const mic = microphone(app.window);
+      const button = panel.querySelector(".mic");
+      button.click();
+      button.click();
+      await settle();
+      assert.equal(mic.stopped, 1);
+      assert.equal(mic.request, undefined);
+      assert.equal(panel.querySelector("#draft").disabled, false);
+    });
+
+    it("stops at two minutes and preserves the draft on a failed transcription", async () => {
+      const panel = await draw(chatFrame());
+      const mic = microphone(app.window);
+      app.window.fetch = async () => ({ ok: false });
+      type(panel.querySelector("#draft"), "Keep my words");
+      panel.querySelector(".mic").click();
+      await settle();
+      mock.timers.tick(120000);
+      await settle();
+      assert.equal(mic.stopped, 1);
+      assert.equal(panel.querySelector("#draft").value, "Keep my words");
+      assert.equal(
+        app.document.querySelector(".tutor-status").dataset.state,
+        "speechError",
       );
     });
 
@@ -372,4 +454,45 @@ function type(field, text) {
 /** The composer of a labeled sample of the chat design. */
 function composerOf(sampleStage) {
   return sampleStage.querySelector(".composer");
+}
+
+function settle() {
+  return new Promise((resolve) => setImmediate(resolve));
+}
+
+/** Stand in for the browser's device, codec and loopback transport. */
+function microphone(window, text = "") {
+  const mic = { stopped: 0 };
+  window.navigator.mediaDevices = {
+    async getUserMedia() {
+      return { getTracks: () => [{ stop: () => mic.stopped++ }] };
+    },
+  };
+  window.MediaRecorder = class {
+    addEventListener(eventName, callback) {
+      this["on" + eventName] = callback;
+    }
+    start() {
+      this.state = "recording";
+    }
+    stop() {
+      this.state = "inactive";
+      this.ondataavailable({ data: new Blob(["audio"]) });
+      this.onstop();
+    }
+  };
+  window.OfflineAudioContext = class {
+    async decodeAudioData() {
+      return {
+        length: 1,
+        numberOfChannels: 2,
+        getChannelData: (i) => new Float32Array([i]),
+      };
+    }
+  };
+  window.fetch = async (url, request) => {
+    Object.assign(mic, { url, request });
+    return { ok: true, json: async () => ({ text }) };
+  };
+  return mic;
 }

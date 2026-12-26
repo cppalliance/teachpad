@@ -24,6 +24,18 @@ Everyone connected to one address shares the lesson, answers and chat. Refreshin
 3. Press **Next** at the foot of the first straw poll page. Use the page controls to revisit earlier material. When asking about an earlier page, mention its page number so the tutor can retrieve it.
 4. Submit a written answer on the second page. Read the feedback below it. If the tutor marks it incorrect, use **Try again** to revise it. You can still ask questions after the last page.
 
+## Dictate a question
+
+1. Press the microphone beside the message field. Allow microphone access if prompted. Wait for the red light and **Recording** before speaking.
+2. Press Stop. Recording also stops after two minutes. TeachPad releases the microphone and sends the audio to Runvil Speech on this computer. The first use may download the English models to `~/.runvil/speech`.
+3. Review the words appended to your draft. Edit them or press **Send** when you are ready. Dictation alone never sends the recording or text to Gemini.
+
+Press the stop icon while waiting for permission or transcription to cancel. If the connection drops during recording, recording stops and the previous draft remains. If access is denied, allow the microphone for TeachPad or the local browser page and try again.
+
+## Read the status light
+
+The footer under the chat shares the bottom row with the lesson buttons. Green means the session is connected and ready for input. The light alternates between green and yellow during a request. **Thinking** changes to **Receiving** when the model begins to stream. Replies appear once complete. A gray light with a message indicates a disconnected session or a failed request. Gemini credentials are checked on demand.
+
 ## Connect the tutor
 
 The lesson and choice quizzes work offline. Chat and written feedback use **Gemini 4 Hydrogen with low thinking**. TeachPad looks up Gemini credentials through Runvil when you first need the tutor. If you already configured Gemini there, start chatting. Alternatively, set `GEMINI_API_KEY` in the environment that starts TeachPad and relaunch it.

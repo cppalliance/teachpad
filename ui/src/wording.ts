@@ -100,6 +100,7 @@ export const wording = {
     suggestions: "Suggestions",
     composer: "Message the tutor",
     record: "Record",
+    cancelDictation: "Cancel dictation",
     stopRecording: "Stop recording",
     send: "Send",
     today: "Today",

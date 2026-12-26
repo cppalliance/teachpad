@@ -143,7 +143,7 @@ export class ChatView {
       iconButton("regen", wording.chat.regenerate, "refresh"),
     );
 
-    this.#composer = new Composer((text) => {
+    this.#composer = new Composer(this.status, (text) => {
       edges.send({ type: "say", text });
     });
     root.append(head, this.#log, this.#chips.element, this.#composer.form);
@@ -222,7 +222,6 @@ export class ChatView {
     this.status.connection(frame.state);
     const busy = frame.state === "working" || frame.state === "streaming";
     if (busy) {
-      this.status.dictation(null);
       this.#typing = message("assistant");
       const dots = el("div", "bubble in tail typing");
       dots.append(
@@ -293,11 +292,6 @@ export class ChatView {
       this.#edges.send({ type: "say", text: chip });
     } else if (pressed === this.#composer.mic) {
       this.#composer.toggleRecording();
-      this.status.dictation(
-        this.#composer.form.classList.contains("recording")
-          ? "recording"
-          : null,
-      );
     } else if (pressed === this.#copyButton) {
       this.#copy();
     } else if (pressed === this.#speakButton) {

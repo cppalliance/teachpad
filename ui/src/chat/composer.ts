@@ -4,7 +4,11 @@
 import "./composer.css";
 import { button, el, icon } from "../dom";
 import { wording } from "../wording";
+import { capture, transcribe } from "./dictation";
+import type { ChatStatus } from "./status";
 
+// Two minutes of PCM16 fit within the local speech endpoint's 4 MiB limit.
+const LIMIT_SECONDS = 120;
 const SECOND_MS = 1000;
 
 function clockText(seconds: number): string {
@@ -18,10 +22,15 @@ export class Composer {
   readonly #send: HTMLButtonElement;
   readonly #recordTime: HTMLElement;
   readonly #onSend: (text: string) => void;
+  readonly #status: ChatStatus;
   #isDisabled = false;
+  #take: AbortController | null = null;
+  #stop: (() => void) | null = null;
   #recording: ReturnType<typeof setInterval> | null = null;
 
-  constructor(onSend: (text: string) => void) {
+  constructor(status: ChatStatus, onSend: (text: string) => void) {
+    this.#status = status;
+    window.addEventListener("pagehide", () => this.#cancel());
     this.#onSend = onSend;
     this.form = el("form", "composer");
     this.form.setAttribute("autocomplete", "off");
@@ -53,13 +62,14 @@ export class Composer {
 
   /** The student typed into the edit box. */
   type(): void {
+    if (!this.#take) this.#status.dictation(null);
     this.#draw();
   }
 
   /** The student pressed Send, or Enter in the edit box. */
   submit(): void {
     const text = this.#field.value.trim();
-    if (text === "" || this.#isDisabled) {
+    if (text === "" || this.#isDisabled || this.#take) {
       return;
     }
     this.#field.value = "";
@@ -67,36 +77,78 @@ export class Composer {
     this.#onSend(text);
   }
 
-  /**
-   * The student pressed the record button. Speech comes later, so this
-   * shows the recording look and its running time, and a second press
-   * goes back to the edit box.
-   */
+  /** A second press finishes a recording or cancels a pending request. */
   toggleRecording(): void {
-    if (this.#recording === null) {
-      let seconds = 0;
-      this.#recordTime.textContent = clockText(seconds);
-      this.#recording = setInterval(() => {
-        seconds += 1;
-        this.#recordTime.textContent = clockText(seconds);
-      }, SECOND_MS);
+    if (this.#isDisabled) return;
+    if (this.#stop) {
+      this.#stop();
+    } else if (this.#take) {
+      this.#cancel();
     } else {
-      this.#stopRecording();
-      this.#field.focus();
+      this.#take = new AbortController();
+      void this.#dictate(this.#take.signal);
     }
+  }
+
+  async #dictate(signal: AbortSignal): Promise<void> {
+    this.#status.dictation("requesting");
+    this.#draw();
+    let captured = false;
+    try {
+      const recording = await capture(signal, (stop) => {
+        this.#stop = stop;
+        let seconds = 0;
+        this.#recording = setInterval(() => {
+          seconds += 1;
+          this.#recordTime.textContent = clockText(seconds);
+          if (seconds >= LIMIT_SECONDS) stop();
+        }, SECOND_MS);
+        this.#status.dictation("recording");
+        this.#draw();
+      });
+      if (signal.aborted) return;
+      captured = true;
+      this.#stopRecording();
+      this.#status.dictation("transcribing");
+      this.#draw();
+      const text = await transcribe(recording, signal);
+      if (signal.aborted) return;
+      if (text) {
+        this.#field.value = [this.#field.value.trimEnd(), text]
+          .filter(Boolean)
+          .join(" ");
+      }
+      this.#status.dictation(text ? null : "noSpeech");
+    } catch {
+      if (!signal.aborted)
+        this.#status.dictation(captured ? "speechError" : "micError");
+    } finally {
+      if (!signal.aborted) {
+        this.#take = null;
+        this.#stopRecording();
+        this.#draw();
+        this.#field.focus();
+      }
+    }
+  }
+
+  #cancel(): void {
+    this.#take?.abort();
+    this.#take = null;
+    this.#stopRecording();
+    this.#status.dictation(null);
     this.#draw();
   }
 
   /** Locks the composer while the tutor replies. */
   setDisabled(isDisabled: boolean): void {
     this.#isDisabled = isDisabled;
-    if (isDisabled) {
-      this.#stopRecording();
-    }
-    this.#draw();
+    if (isDisabled) this.#cancel();
+    else this.#draw();
   }
 
   #stopRecording(): void {
+    this.#stop = null;
     if (this.#recording !== null) {
       clearInterval(this.#recording);
       this.#recording = null;
@@ -108,14 +160,21 @@ export class Composer {
     const isRecording = this.#recording !== null;
     this.form.classList.toggle("recording", isRecording);
     this.form.classList.toggle("disabled", this.#isDisabled);
-    this.#field.disabled = this.#isDisabled;
+    this.#field.disabled =
+      this.#isDisabled || (this.#take !== null && !isRecording);
     this.mic.disabled = this.#isDisabled;
     this.#send.disabled =
-      this.#isDisabled || isRecording || this.#field.value.trim() === "";
+      this.#isDisabled ||
+      this.#take !== null ||
+      this.#field.value.trim() === "";
 
-    const name = isRecording ? wording.chat.stopRecording : wording.chat.record;
+    const name = isRecording
+      ? wording.chat.stopRecording
+      : this.#take
+        ? wording.chat.cancelDictation
+        : wording.chat.record;
     this.mic.setAttribute("aria-label", name);
     this.mic.title = name;
-    this.mic.replaceChildren(icon(isRecording ? "stop" : "mic"));
+    this.mic.replaceChildren(icon(this.#take ? "stop" : "mic"));
   }
 }
