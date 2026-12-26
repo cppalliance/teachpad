@@ -1,100 +1,167 @@
-// Capture stays local to this window. Only a stopped take goes to the
-// loopback speech route. The caller owns cancellation and the draft.
-const RATE = 16_000;
+import { z } from "zod";
 
-export async function capture(
+const eventSchema = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("ready") }),
+  z.object({
+    type: z.literal("hypothesis"),
+    revision: z.number().int().nonnegative(),
+    stable: z.string(),
+    tentative: z.string(),
+  }),
+  z.object({ type: z.literal("final"), text: z.string() }),
+  z.object({ type: z.literal("error") }),
+]);
+
+interface Listener {
+  requesting(): void;
+  started(stop: () => void): void;
+  stopped(): void;
+  level(value: number): void;
+  preview(stable: string, tentative: string): void;
+}
+
+export class MicrophoneError extends Error {}
+
+// RMS over one 40 ms frame, scaled logarithmically for quiet voices.
+function level(frame: ArrayBuffer): number {
+  const pcm = new DataView(frame);
+  let sum = 0;
+  for (let i = 0; i < pcm.byteLength; i += 2) {
+    sum += (pcm.getInt16(i, true) / 32768) ** 2;
+  }
+  const rms = Math.sqrt(sum / (pcm.byteLength / 2));
+  return Math.min(1, Math.max(0, 1 + Math.log10(rms) / 3));
+}
+
+/** One socket, graph and final result per recording. A close never retries. */
+export async function dictate(
   signal: AbortSignal,
-  started: (stop: () => void) => void,
-): Promise<Blob> {
-  const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+  listener: Listener,
+): Promise<string> {
+  const socket = new window.WebSocket("/speech/live");
+  let context: AudioContext | undefined;
+  let stream: MediaStream | undefined;
+  let node: AudioWorkletNode | undefined;
+  let flushTimer: ReturnType<typeof setTimeout> | undefined;
+  let limit: ReturnType<typeof setTimeout> | undefined;
+  let phase:
+    "loading" | "opening" | "recording" | "flushing" | "committed" | "closed" =
+    "loading";
+  let revision = -1;
+
+  function release(): void {
+    clearTimeout(flushTimer);
+    clearTimeout(limit);
+    node?.port.close();
+    node?.disconnect();
+    node = undefined;
+    for (const track of stream?.getTracks() ?? []) track.stop();
+    stream = undefined;
+    void context?.close().catch(() => {});
+    context = undefined;
+  }
+
   try {
-    signal.throwIfAborted();
-    const recorder = new window.MediaRecorder(stream);
-    return await new Promise<Blob>((resolve, reject) => {
-      const parts: Blob[] = [];
-      const stop = (): void => {
-        if (recorder.state !== "inactive") recorder.stop();
-      };
-      signal.addEventListener("abort", stop, { once: true });
-      recorder.addEventListener("dataavailable", ({ data }) =>
-        parts.push(data),
-      );
-      recorder.addEventListener("error", () =>
-        reject(new Error("Recording failed")),
-      );
-      recorder.addEventListener("stop", () =>
-        resolve(new Blob(parts, { type: recorder.mimeType })),
-      );
-      recorder.start();
-      started(stop);
+    return await new Promise<string>((resolve, reject) => {
+      const fail = (): void => reject(new Error("Speech stream failed"));
+      const micError = (): void => reject(new MicrophoneError());
+      signal.addEventListener("abort", fail, { once: true });
+      socket.addEventListener("close", fail);
+      socket.addEventListener("error", fail);
+
+      function stop(): void {
+        if (phase !== "recording") return;
+        phase = "flushing";
+        listener.stopped();
+        flushTimer = setTimeout(micError, 2000);
+        node?.port.postMessage("flush", []);
+      }
+
+      function audio({ data }: MessageEvent<unknown>): void {
+        if (signal.aborted) return;
+        if (phase !== "recording" && phase !== "flushing") return;
+        if (
+          socket.readyState !== WebSocket.OPEN ||
+          socket.bufferedAmount > 240_000
+        ) {
+          fail();
+          return;
+        }
+        if (data === "flushed") {
+          if (phase === "recording") listener.stopped();
+          phase = "committed";
+          release();
+          socket.send("commit");
+        } else if (data instanceof ArrayBuffer) {
+          socket.send(data);
+          if (phase === "recording") listener.level(level(data));
+        } else {
+          micError();
+        }
+      }
+
+      async function open(): Promise<void> {
+        listener.requesting();
+        const device = await navigator.mediaDevices.getUserMedia({
+          audio: true,
+        });
+        if (signal.aborted || phase !== "opening") {
+          for (const track of device.getTracks()) track.stop();
+          return;
+        }
+        stream = device;
+        for (const track of device.getTracks())
+          track.addEventListener("ended", micError);
+        const graph = new window.AudioContext({ sampleRate: 24_000 });
+        context = graph;
+        await graph.audioWorklet.addModule("/microphone.js");
+        if (phase !== "opening" || signal.aborted) return;
+        await graph.resume();
+        if (phase !== "opening" || signal.aborted) return;
+        node = new window.AudioWorkletNode(graph, "microphone", {
+          channelCount: 1,
+          channelCountMode: "explicit",
+        });
+        node.port.addEventListener("message", audio);
+        node.port.start();
+        node.addEventListener("processorerror", micError);
+        // The processor writes no output, so this graph never plays the mic.
+        graph.createMediaStreamSource(device).connect(node);
+        node.connect(graph.destination);
+        phase = "recording";
+        limit = setTimeout(stop, 120_000);
+        listener.started(stop);
+      }
+
+      socket.addEventListener("message", ({ data }: MessageEvent<unknown>) => {
+        if (phase === "closed" || signal.aborted) return;
+        try {
+          if (typeof data !== "string") return fail();
+          const event = eventSchema.parse(JSON.parse(data));
+          if (event.type === "ready" && phase === "loading") {
+            phase = "opening";
+            void open().catch(micError);
+          } else if (
+            event.type === "hypothesis" &&
+            phase !== "loading" &&
+            phase !== "opening"
+          ) {
+            if (event.revision <= revision) return;
+            revision = event.revision;
+            listener.preview(event.stable, event.tentative);
+          } else if (event.type === "final" && phase === "committed") {
+            resolve(event.text.trim());
+          } else {
+            fail();
+          }
+        } catch {
+          fail();
+        }
+      });
     });
   } finally {
-    for (const track of stream.getTracks()) track.stop();
+    phase = "closed";
+    release();
+    socket.close();
   }
-}
-
-// MediaRecorder picks a browser-specific codec. Decode at the engine's
-// sample rate and mix the channels before writing a mono PCM16 WAV.
-async function wav(recording: Blob): Promise<ArrayBuffer | null> {
-  const context = new window.OfflineAudioContext(1, 1, RATE);
-  const audio = await context.decodeAudioData(await recording.arrayBuffer());
-  const mono = new Float32Array(audio.length);
-  for (let i = 0; i < audio.numberOfChannels; i++) {
-    const channel = audio.getChannelData(i);
-    for (const [index, sample] of channel.entries()) {
-      mono[index] = (mono[index] ?? 0) + sample / audio.numberOfChannels;
-    }
-  }
-  if (!mono.some((sample) => Math.abs(sample) > 0.001)) return null;
-  const bytes = new ArrayBuffer(44 + mono.length * 2);
-  const view = new DataView(bytes);
-  const tag = (offset: number, value: string): void => {
-    new Uint8Array(bytes, offset, value.length).set(
-      new TextEncoder().encode(value),
-    );
-  };
-  tag(0, "RIFF");
-  view.setUint32(4, bytes.byteLength - 8, true);
-  tag(8, "WAVEfmt ");
-  view.setUint32(16, 16, true);
-  view.setUint16(20, 1, true);
-  view.setUint16(22, 1, true);
-  view.setUint32(24, RATE, true);
-  view.setUint32(28, RATE * 2, true);
-  view.setUint16(32, 2, true);
-  view.setUint16(34, 16, true);
-  tag(36, "data");
-  view.setUint32(40, mono.length * 2, true);
-  for (const [index, sample] of mono.entries()) {
-    const value = Math.min(1, Math.max(-1, sample));
-    view.setInt16(44 + index * 2, Math.round(value * 32767), true);
-  }
-  return bytes;
-}
-
-export async function transcribe(
-  recording: Blob,
-  signal: AbortSignal,
-): Promise<string> {
-  if (recording.size === 0) return "";
-  const body = await wav(recording);
-  if (body === null) return "";
-  signal.throwIfAborted();
-  const response = await window.fetch("/speech", {
-    method: "POST",
-    headers: { "Content-Type": "audio/wav" },
-    body,
-    signal,
-  });
-  if (!response.ok) throw new Error("Speech service unavailable");
-  const result: unknown = await response.json();
-  if (
-    typeof result !== "object" ||
-    !result ||
-    !("text" in result) ||
-    typeof result.text !== "string"
-  ) {
-    throw new Error("Invalid transcript");
-  }
-  return result.text.trim();
 }

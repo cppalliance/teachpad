@@ -15,6 +15,23 @@
     font: 0.8rem/1.35 var(--sans);
   }
 
+  .tutor-status > span:first-child {
+    margin-inline-end: auto;
+  }
+
+  .mic-wave {
+    display: none;
+    width: min(96px, 32%);
+    height: 20px;
+    stroke: var(--text-soft);
+    stroke-linecap: round;
+    stroke-width: 2.5;
+  }
+
+  .tutor-status[data-state="recording"] .mic-wave {
+    display: block;
+  }
+
   .activity-led {
     flex: none;
     width: 10px;
@@ -43,6 +60,7 @@
     [data-state="working"],
     [data-state="streaming"],
     [data-state="transcribing"],
+    [data-state="preparing"],
     [data-state="requesting"]
   ) {
     --lamp: var(--busy);

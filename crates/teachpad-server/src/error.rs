@@ -60,7 +60,7 @@ pub(crate) enum Refusal {
     /// The body is not a tool call.
     #[error("the body is not a tool call: {0}")]
     NotACall(String),
-    /// One of the three UI files is missing from the build or the folder.
+    /// One of the UI files is missing from the build or the folder.
     #[error("ui file not found: {0}")]
     FileMissing(&'static str),
     /// The session refused a page command.

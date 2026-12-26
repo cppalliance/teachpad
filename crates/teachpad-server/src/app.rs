@@ -19,7 +19,7 @@ pub(crate) struct AppState {
     pub(crate) speech: crate::speech::Service,
     /// The session the sockets read and the command route writes.
     pub(crate) session: Session,
-    /// Where the three UI files come from.
+    /// Where the UI files come from.
     pub(crate) ui: UiSource,
     /// Turns `true` when the server begins to stop. Every socket task
     /// watches it.

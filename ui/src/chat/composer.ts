@@ -4,29 +4,21 @@
 import "./composer.css";
 import { button, el, icon } from "../dom";
 import { wording } from "../wording";
-import { capture, transcribe } from "./dictation";
+import { dictate, MicrophoneError } from "./dictation";
+import { Draft } from "./draft";
 import type { ChatStatus } from "./status";
-
-// Two minutes of PCM16 fit within the local speech endpoint's 4 MiB limit.
-const LIMIT_SECONDS = 120;
-const SECOND_MS = 1000;
-
-function clockText(seconds: number): string {
-  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
-}
 
 export class Composer {
   readonly form: HTMLFormElement;
   readonly mic: HTMLButtonElement;
-  readonly #field: HTMLInputElement;
+  readonly #draft = new Draft();
+  readonly #field = this.#draft.field;
   readonly #send: HTMLButtonElement;
-  readonly #recordTime: HTMLElement;
   readonly #onSend: (text: string) => void;
   readonly #status: ChatStatus;
   #isDisabled = false;
   #take: AbortController | null = null;
   #stop: ((action: "review" | "send") => void) | null = null;
-  #recording: ReturnType<typeof setInterval> | null = null;
 
   constructor(status: ChatStatus, onSend: (text: string) => void) {
     this.#status = status;
@@ -36,25 +28,26 @@ export class Composer {
     this.form.setAttribute("autocomplete", "off");
 
     const label = el("label", "visually-hidden", wording.chat.composer);
-    this.#field = el("input", "field-area");
-    this.#field.id = "draft";
-    this.#field.type = "text";
-    this.#field.placeholder = wording.chat.composer;
     label.htmlFor = this.#field.id;
-
-    // The recording look: a red dot, the time and a row of level bars.
-    const recording = el("div", "rec-area");
-    this.#recordTime = el("span", "rec-time", clockText(0));
-    const bars = el("span", "rec-bars");
-    bars.setAttribute("aria-hidden", "true");
-    recording.append(el("span", "rec-dot"), this.#recordTime, bars);
+    this.#field.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
+        event.preventDefault();
+        if (!event.repeat) this.submit();
+      }
+    });
 
     this.mic = button("mic");
     this.mic.append(icon("mic"));
     this.#send = el("button", "send");
     this.#send.type = "submit";
     this.#send.append(icon("send"));
-    this.form.append(label, this.#field, recording, this.mic, this.#send);
+    this.form.append(
+      label,
+      this.#field,
+      this.#draft.preview,
+      this.mic,
+      this.#send,
+    );
     this.#draw();
   }
 
@@ -96,51 +89,45 @@ export class Composer {
   }
 
   async #dictate(signal: AbortSignal): Promise<void> {
-    this.#status.dictation("requesting");
-    this.#draw();
-    let captured = false;
     let sendWhenReady = false;
+    this.#status.dictation("preparing");
+    this.#draw();
     try {
-      const recording = await capture(signal, (stop) => {
-        this.#stop = (action) => {
-          sendWhenReady = action === "send";
-          stop();
-          // Lock the choice while MediaRecorder delivers its final chunk.
-          this.#stopRecording();
+      const text = await dictate(signal, {
+        requesting: () => this.#status.dictation("requesting"),
+        started: (stop) => {
+          this.#draft.begin();
+          this.#stop = (action) => {
+            sendWhenReady = action === "send";
+            stop();
+          };
+          this.#status.dictation("recording");
           this.#draw();
-        };
-        let seconds = 0;
-        this.#recording = setInterval(() => {
-          seconds += 1;
-          this.#recordTime.textContent = clockText(seconds);
-          if (seconds >= LIMIT_SECONDS) this.#stop?.("review");
-        }, SECOND_MS);
-        this.#status.dictation("recording");
-        this.#draw();
+        },
+        level: (value) => this.#status.level(value),
+        preview: (stable, tentative) => this.#draft.show(stable, tentative),
+        stopped: () => {
+          this.#stop = null;
+          this.#status.dictation("transcribing");
+          this.#draw();
+        },
       });
       if (signal.aborted) return;
-      captured = true;
-      this.#stopRecording();
-      this.#status.dictation("transcribing");
-      this.#draw();
-      const text = await transcribe(recording, signal);
-      if (signal.aborted) return;
-      if (!text) {
-        this.#status.dictation("noSpeech");
-        return;
+      this.#draft.finish(text);
+      this.#status.dictation(text ? null : "noSpeech");
+      if (!text) return;
+    } catch (error) {
+      if (!signal.aborted) {
+        this.#draft.finish();
+        this.#status.dictation(
+          error instanceof MicrophoneError ? "micError" : "speechError",
+        );
       }
-      this.#field.value = [this.#field.value.trimEnd(), text]
-        .filter(Boolean)
-        .join(" ");
-      this.#status.dictation(null);
-    } catch {
-      if (!signal.aborted)
-        this.#status.dictation(captured ? "speechError" : "micError");
       return;
     } finally {
       if (!signal.aborted) {
         this.#take = null;
-        this.#stopRecording();
+        this.#stop = null;
         this.#draw();
         this.#field.focus();
       }
@@ -151,7 +138,8 @@ export class Composer {
   #cancel(): void {
     this.#take?.abort();
     this.#take = null;
-    this.#stopRecording();
+    this.#stop = null;
+    this.#draft.finish();
     this.#status.dictation(null);
     this.#draw();
   }
@@ -163,21 +151,11 @@ export class Composer {
     else this.#draw();
   }
 
-  #stopRecording(): void {
-    this.#stop = null;
-    if (this.#recording !== null) {
-      clearInterval(this.#recording);
-      this.#recording = null;
-      this.#recordTime.textContent = clockText(0);
-    }
-  }
-
   #draw(): void {
-    const isRecording = this.#recording !== null;
+    const isRecording = this.#stop !== null;
     this.form.classList.toggle("recording", isRecording);
     this.form.classList.toggle("disabled", this.#isDisabled);
-    this.#field.disabled =
-      this.#isDisabled || (this.#take !== null && !isRecording);
+    this.#field.disabled = this.#isDisabled;
     this.mic.disabled = this.#isDisabled;
     this.#send.disabled =
       this.#isDisabled ||

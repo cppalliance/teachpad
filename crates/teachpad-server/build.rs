@@ -1,7 +1,7 @@
 //! Builds the UI bundle before the Rust compile.
 //!
 //! It runs `node build.mjs` in the `ui/` package at the repository root and
-//! has it write `index.html`, `app.js` and `app.css` to `$OUT_DIR/ui-dist/`,
+//! has it write the UI and microphone worklet to `$OUT_DIR/ui-dist/`,
 //! so the build writes nothing into the repository. It needs Node.js on
 //! `PATH` and one `npm install` in `ui/` per checkout.
 

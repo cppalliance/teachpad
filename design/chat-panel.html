@@ -72,8 +72,8 @@ body{background:var(--desk);color:var(--text);font-family:var(--sans);padding:32
     </div>
     <form class="composer" id="composer" autocomplete="off">
       <label class="visually-hidden" for="draft">Message the tutor</label>
-      <input class="field-area" id="draft" type="text" placeholder="Message the tutor">
-      <div class="rec-area"><span class="rec-dot"></span><span class="rec-time" id="rectime">0:00</span><span class="rec-bars" aria-hidden="true"></span></div>
+      <textarea class="field-area" id="draft" rows="1" placeholder="Message the tutor"></textarea>
+      <div class="live-draft" aria-live="polite" hidden></div>
       <button class="mic" id="mic" type="button" aria-label="Record" title="Record"><svg aria-hidden="true"><use href="#i-mic"/></svg></button>
       <button class="send" id="send" type="submit" aria-label="Send" title="Send" disabled><svg aria-hidden="true"><use href="#i-send"/></svg></button>
     </form>
@@ -81,9 +81,9 @@ body{background:var(--desk);color:var(--text);font-family:var(--sans);padding:32
 </div>
 
 <div class="band">Tutor status at the foot of the window</div>
-<div class="tutor-status" role="status" data-state="awaiting_input"><span class="activity-led" aria-hidden="true"></span><span>Gemini 4 Hydrogen · Ready</span></div>
-<div class="tutor-status" role="status" data-state="streaming"><span class="activity-led" aria-hidden="true"></span><span>Gemini 4 Hydrogen · Receiving…</span></div>
-<div class="tutor-status" role="status" data-state="recording"><span class="activity-led" aria-hidden="true"></span><span>Recording…</span></div>
+<div class="tutor-status" role="status" data-state="awaiting_input"><span>Gemini 4 Hydrogen · Ready</span><span class="activity-led" aria-hidden="true"></span></div>
+<div class="tutor-status" role="status" data-state="streaming"><span>Gemini 4 Hydrogen · Receiving…</span><span class="activity-led" aria-hidden="true"></span></div>
+<div class="tutor-status" role="status" data-state="recording"><span>Recording…</span><svg class="mic-wave" viewBox="0 0 96 20" aria-hidden="true"><path d="M2 9v2 M6 8v4 M10 5v10 M14 3v14 M18 7v6 M22 8v4 M26 9v2 M30 7v6 M34 5v10 M38 1v18 M42 4v12 M46 7v6 M50 9v2 M54 9v2 M58 8v4 M62 4v12 M66 3v14 M70 5v10 M74 8v4 M78 9v2 M82 6v8 M86 5v10 M90 8v4 M94 9v2"/></svg><span class="activity-led" aria-hidden="true"></span></div>
 <div class="band">Messages</div>
 <div class="cols">
   <div class="spec"><div class="label">.bubble.in (run of two, tail on last)</div>
@@ -148,29 +148,29 @@ body{background:var(--desk);color:var(--text);font-family:var(--sans);padding:32
   <div class="spec"><div class="label">.composer (empty, send dimmed)</div>
     <div class="stage tight"><form class="composer" autocomplete="off">
       <label class="visually-hidden" for="draft-empty">Message the tutor</label>
-      <input class="field-area" id="draft-empty" type="text" placeholder="Message the tutor">
-      <div class="rec-area"><span class="rec-dot"></span><span class="rec-time">0:00</span><span class="rec-bars" aria-hidden="true"></span></div>
+      <textarea class="field-area" id="draft-empty" rows="1" placeholder="Message the tutor"></textarea>
+      <div class="live-draft" aria-live="polite" hidden></div>
       <button class="mic" type="button" aria-label="Record" title="Record"><svg aria-hidden="true"><use href="#i-mic"/></svg></button>
       <button class="send" type="submit" aria-label="Send" title="Send" disabled><svg aria-hidden="true"><use href="#i-send"/></svg></button></form></div></div>
   <div class="spec"><div class="label">.composer (typing, send ready)</div>
     <div class="stage tight"><form class="composer" autocomplete="off">
       <label class="visually-hidden" for="draft-typing">Message the tutor</label>
-      <input class="field-area" id="draft-typing" type="text" placeholder="Message the tutor" value="Why close the queue first?">
-      <div class="rec-area"><span class="rec-dot"></span><span class="rec-time">0:00</span><span class="rec-bars" aria-hidden="true"></span></div>
+      <textarea class="field-area" id="draft-typing" rows="1" placeholder="Message the tutor">Why close the queue first?</textarea>
+      <div class="live-draft" aria-live="polite" hidden></div>
       <button class="mic" type="button" aria-label="Record" title="Record"><svg aria-hidden="true"><use href="#i-mic"/></svg></button>
       <button class="send" type="submit" aria-label="Send" title="Send"><svg aria-hidden="true"><use href="#i-send"/></svg></button></form></div></div>
   <div class="spec"><div class="label">.composer.recording</div>
     <div class="stage tight"><form class="composer recording" autocomplete="off">
       <label class="visually-hidden" for="draft-recording">Message the tutor</label>
-      <input class="field-area" id="draft-recording" type="text" placeholder="Message the tutor">
-      <div class="rec-area"><span class="rec-dot"></span><span class="rec-time">0:07</span><span class="rec-bars" aria-hidden="true"></span></div>
+      <textarea class="field-area" id="draft-recording" rows="1" placeholder="Message the tutor" readonly hidden></textarea>
+      <div class="live-draft" aria-live="polite">Why close <span class="tentative">the queue</span></div>
       <button class="mic" type="button" aria-label="Stop recording" title="Stop recording"><svg aria-hidden="true"><use href="#i-stop"/></svg></button>
       <button class="send" type="submit" aria-label="Stop recording and send" title="Stop recording and send"><svg aria-hidden="true"><use href="#i-send"/></svg></button></form></div></div>
   <div class="spec"><div class="label">.composer.disabled (tutor is replying)</div>
     <div class="stage tight"><form class="composer disabled" autocomplete="off">
       <label class="visually-hidden" for="draft-disabled">Message the tutor</label>
-      <input class="field-area" id="draft-disabled" type="text" placeholder="Message the tutor" disabled>
-      <div class="rec-area"><span class="rec-dot"></span><span class="rec-time">0:00</span><span class="rec-bars" aria-hidden="true"></span></div>
+      <textarea class="field-area" id="draft-disabled" rows="1" placeholder="Message the tutor" disabled></textarea>
+      <div class="live-draft" aria-live="polite" hidden></div>
       <button class="mic" type="button" aria-label="Record" title="Record" disabled><svg aria-hidden="true"><use href="#i-mic"/></svg></button>
       <button class="send" type="submit" aria-label="Send" title="Send" disabled><svg aria-hidden="true"><use href="#i-send"/></svg></button></form></div></div>
 </div>
@@ -196,7 +196,7 @@ const form = document.querySelector("#composer");
 const draft = document.querySelector("#draft");
 const send = document.querySelector("#send");
 const mic = document.querySelector("#mic");
-const recTime = document.querySelector("#rectime");
+const liveDraft = form.querySelector(".live-draft");
 
 function element(tag, className, text) {
   const node = document.createElement(tag);
@@ -255,12 +255,16 @@ document.addEventListener("click", (event) => {
 });
 
 // Live composer: the send button wakes when there is text to send.
+draft.addEventListener("keydown", (event) => {
+  if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
+    event.preventDefault();
+    form.requestSubmit();
+  }
+});
 draft.addEventListener("input", () => {
   send.disabled = draft.value.trim() === "";
 });
 
-let seconds = 0;
-let timer;
 mic.addEventListener("click", () => {
   const on = !form.classList.contains("recording");
   const name = on ? "Stop recording" : "Record";
@@ -271,15 +275,16 @@ mic.addEventListener("click", () => {
   mic.setAttribute("aria-label", name);
   mic.title = name;
   mic.querySelector("use").setAttribute("href", on ? "#i-stop" : "#i-mic");
+  draft.readOnly = on;
+  draft.hidden = on;
+  liveDraft.hidden = !on;
   if (on) {
-    seconds = 0;
-    recTime.textContent = "0:00";
-    timer = setInterval(() => {
-      seconds += 1;
-      recTime.textContent = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
-    }, 1000);
+    const tentative = document.createElement("span");
+    tentative.className = "tentative";
+    tentative.textContent = "the queue";
+    liveDraft.replaceChildren([draft.value, "Why do I close "].filter(Boolean).join(" "), tentative);
   } else {
-    clearInterval(timer);
+    liveDraft.replaceChildren();
     draft.value = [draft.value.trimEnd(), "Why do I close the queue first?"].filter(Boolean).join(" ");
     draft.focus();
   }

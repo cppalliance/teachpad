@@ -51,7 +51,7 @@ impl Options {
         Self::default()
     }
 
-    /// Serves `index.html`, `app.js` and `app.css` from a folder on disk in
+    /// Serves the UI files, including the microphone worklet, from a folder on disk in
     /// place of the built ones. The files are read on every request, so a
     /// rebuilt bundle shows on refresh.
     ///

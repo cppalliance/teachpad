@@ -82,6 +82,7 @@ export const wording = {
       streaming: "Gemini 4 Hydrogen · Receiving…",
       unavailable: "Tutor unavailable · Try again",
       recording: recordingLabel,
+      preparing: "Preparing dictation…",
       requesting: "Waiting for microphone…",
       transcribing: recordingLabel,
       micError: "Check microphone access and try again",

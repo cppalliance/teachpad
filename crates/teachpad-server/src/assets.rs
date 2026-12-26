@@ -1,4 +1,4 @@
-//! The three UI files and the routes that serve them.
+//! The UI files and the routes that serve them.
 //!
 //! The files are named in code. A request picks one of them by its route,
 //! so a request path never becomes a file path.
@@ -16,7 +16,7 @@ use crate::app::AppState;
 use crate::error::Refusal;
 
 /// The UI files under `$OUT_DIR/ui-dist/`, written by this crate's build
-/// script. Both debug and release builds embed the same three files.
+/// script. Both debug and release builds embed the same files.
 #[derive(rust_embed::Embed)]
 #[folder = "$OUT_DIR/ui-dist/"]
 struct Embedded;
@@ -32,11 +32,12 @@ pub(crate) enum UiSource {
     Folder(Arc<Path>),
 }
 
-/// One of the three files the UI is made of.
+/// One of the files the UI is made of.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum UiFile {
     Page,
     Script,
+    Microphone,
     Styles,
 }
 
@@ -45,6 +46,7 @@ impl UiFile {
         match self {
             Self::Page => "index.html",
             Self::Script => "app.js",
+            Self::Microphone => "microphone.js",
             Self::Styles => "app.css",
         }
     }
@@ -52,7 +54,7 @@ impl UiFile {
     fn content_type(self) -> &'static str {
         match self {
             Self::Page => "text/html; charset=utf-8",
-            Self::Script => "text/javascript; charset=utf-8",
+            Self::Script | Self::Microphone => "text/javascript; charset=utf-8",
             Self::Styles => "text/css; charset=utf-8",
         }
     }
@@ -63,6 +65,7 @@ pub(crate) fn routes() -> Router<AppState> {
     Router::new()
         .route("/", get(page))
         .route("/app.js", get(script))
+        .route("/microphone.js", get(microphone))
         .route("/app.css", get(styles))
 }
 
@@ -72,6 +75,10 @@ async fn page(State(state): State<AppState>) -> Response {
 
 async fn script(State(state): State<AppState>) -> Response {
     serve(&state.ui, UiFile::Script).await
+}
+
+async fn microphone(State(state): State<AppState>) -> Response {
+    serve(&state.ui, UiFile::Microphone).await
 }
 
 async fn styles(State(state): State<AppState>) -> Response {
@@ -136,7 +143,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn the_three_built_files_are_served_by_name() {
+    async fn the_built_files_are_served_by_name() {
         let page = get_from(router(), "/").await;
         assert_eq!(page.status(), StatusCode::OK);
         assert_eq!(content_type(&page), "text/html; charset=utf-8");
@@ -149,6 +156,9 @@ mod tests {
         assert!(html.contains("id=\"i-send\""));
 
         let script = get_from(router(), "/app.js").await;
+        let worklet = get_from(router(), "/microphone.js").await;
+        assert_eq!(worklet.status(), StatusCode::OK);
+        assert!(body_text(worklet).await.contains("registerProcessor"));
         assert_eq!(script.status(), StatusCode::OK);
         assert_eq!(content_type(&script), "text/javascript; charset=utf-8");
 
