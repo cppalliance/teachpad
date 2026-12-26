@@ -32,9 +32,32 @@ pub(crate) fn classify_navigation(app: &url::Origin, target: &str) -> Navigation
     }
 }
 
+#[cfg(any(target_os = "linux", test))]
+pub(crate) fn allow_microphone(origin: &url::Origin, page: &str, audio: bool, video: bool) -> bool {
+    audio
+        && !video
+        && url::Url::parse(page).is_ok_and(|url| url.scheme() == "http" && url.origin() == *origin)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn microphone_requires_audio_alone_and_the_current_server() {
+        let local = "http://127.0.0.1:7910/";
+        let origin = origin_of(local);
+        assert!(allow_microphone(&origin, local, true, false));
+        assert!(!allow_microphone(&origin, local, true, true));
+        assert!(!allow_microphone(&origin, local, false, false));
+        for page in [
+            "http://127.0.0.1:7911/",
+            "about:blank",
+            "https://example.com/",
+        ] {
+            assert!(!allow_microphone(&origin, page, true, false));
+        }
+    }
 
     /// The origin of the app, as the test window was opened on it.
     fn origin_of(url: &str) -> url::Origin {

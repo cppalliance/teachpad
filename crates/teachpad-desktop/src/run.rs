@@ -125,7 +125,7 @@ fn open_window(app: &mut tauri::App, url: &url::Url) -> tauri::Result<()> {
     let for_new_windows = app.handle().clone();
     let link_origin = url.origin();
     let new_window_origin = url.origin();
-    WebviewWindowBuilder::new(app, "main", WebviewUrl::External(url.clone()))
+    let window = WebviewWindowBuilder::new(app, "main", WebviewUrl::External(url.clone()))
         .title("TeachPad")
         .inner_size(1280.0, 800.0)
         .min_inner_size(720.0, 480.0)
@@ -148,7 +148,47 @@ fn open_window(app: &mut tauri::App, url: &url::Url) -> tauri::Result<()> {
             NewWindowResponse::Deny
         })
         .build()?;
+    #[cfg(target_os = "linux")]
+    if let Err(error) = enable_microphone(&window, url.origin()) {
+        tracing::warn!(%error, "could not enable microphone access");
+    }
+    drop(window);
     Ok(())
+}
+
+// WebKitGTK denies media requests by default. Only the local app may
+// request audio. Do not grant camera access or arbitrary permissions.
+#[cfg(target_os = "linux")]
+fn enable_microphone(window: &tauri::WebviewWindow, origin: url::Origin) -> tauri::Result<()> {
+    use webkit2gtk::{
+        PermissionRequestExt as _, SettingsExt as _, UserMediaPermissionRequest,
+        UserMediaPermissionRequestExt as _, WebViewExt as _, glib::Cast as _,
+    };
+
+    window.with_webview(move |webview| {
+        let view = webview.inner();
+        if let Some(settings) = view.settings() {
+            settings.set_enable_media_stream(true);
+        }
+        view.connect_permission_request(move |view, request| {
+            let Some(media) = request.downcast_ref::<UserMediaPermissionRequest>() else {
+                return false;
+            };
+            if view.uri().is_some_and(|uri| {
+                crate::navigation::allow_microphone(
+                    &origin,
+                    &uri,
+                    media.is_for_audio_device(),
+                    media.is_for_video_device(),
+                )
+            }) {
+                request.allow();
+            } else {
+                request.deny();
+            }
+            true
+        });
+    })
 }
 
 /// Opens an address in the system browser.
