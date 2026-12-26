@@ -66,22 +66,15 @@
     --lamp: var(--busy);
   }
 
-  .tutor-status:is(
-      [data-state="streaming"],
-      [data-state="working"],
-      [data-state="transcribing"]
-    )
-    .activity-led {
-    animation: receiving 0.7s ease-in-out infinite alternate;
+  .tutor-status[data-state="streaming"] .activity-led {
+    animation: receiving 480ms step-end infinite;
   }
 
   @keyframes receiving {
-    from {
-      color: var(--ok);
-    }
-
-    to {
-      color: var(--lamp);
+    60% {
+      background: currentcolor;
+      box-shadow: none;
+      opacity: 0.35;
     }
   }
 
