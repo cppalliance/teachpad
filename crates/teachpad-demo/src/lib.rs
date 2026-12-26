@@ -1,8 +1,7 @@
-//! A sample script player and a stand-in tutor for TeachPad.
+//! A script player and interactive Gemini tutor for TeachPad.
 //!
-//! This crate stands where a real tutor will: it plays a JSON script of page
-//! commands and chat lines into a session, then answers the student with a
-//! fixed reply. It uses the session crate exactly as a real host would.
+//! Use [`run`] for a live lesson and [`play`] for offline script playback.
+//! Only live requests use the provider credentials configured through Runvil.
 //!
 //! # Examples
 //!
@@ -39,6 +38,7 @@ mod pace;
 mod player;
 mod script;
 mod stand_in;
+mod tutor;
 mod wording;
 
 pub use crate::error::ScriptError;

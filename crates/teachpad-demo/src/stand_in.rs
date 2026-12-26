@@ -1,5 +1,4 @@
-//! The stand-in host: what the demo does with each thing a live student
-//! does.
+//! Deterministic replies for offline script playback and fixtures.
 
 use serde_json::json;
 use teachpad_session::{BlockId, ChatState, QuizAnswer, Session, StudentEvent};
@@ -8,7 +7,7 @@ use crate::error::Problem;
 use crate::pace::{Pace, pause};
 use crate::wording;
 
-/// Stands where the tutor will, and uses only what a real host could.
+/// Exercises the same session operations without contacting Gemini.
 pub(crate) struct StandIn<'a> {
     session: &'a Session,
     pace: Pace,

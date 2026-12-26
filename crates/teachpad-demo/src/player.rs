@@ -12,14 +12,14 @@ use crate::error::{Problem, ScriptError};
 use crate::pace::Pace;
 use crate::script::{Answer, QuizRef, Script, Step, Wait, named_quiz};
 use crate::stand_in::StandIn;
+use crate::tutor::Tutor;
 
 /// Plays a script into a session, then answers the live student for as long
 /// as the caller keeps this future.
 ///
-/// This is the demo's one entry point. It spawns nothing, so the caller
-/// picks the runtime, and it holds nothing that needs a clean close, so
-/// dropping the future is how it stops. It returns on its own only when the
-/// event stream ends.
+/// Live questions and answers go to Gemini, including during a wait for
+/// Continue. Scripted actions stay local. Inference failures appear as
+/// notices and leave the tutor available. Drop the future to stop it.
 ///
 /// # Errors
 ///
@@ -45,15 +45,16 @@ pub async fn run(
     script: &Script,
     pace: Pace,
 ) -> Result<(), ScriptError> {
-    play(session, events, script, pace).await?;
-    let stand_in = StandIn::new(session, pace);
+    let mut tutor = Tutor::default();
+    let mut host = Host::Live(session, &mut tutor);
+    play_with(session, events, script, pace, &mut host).await?;
     while let Some(event) = events.recv().await {
-        stand_in.answer(&event).await?;
+        host.answer(event).await?;
     }
     Ok(())
 }
 
-/// Plays a script into a session and returns when its last step is done.
+/// Plays a script offline and returns when its last step is done.
 ///
 /// The player takes the events its own student steps cause, so the chat
 /// shows exactly what the script wrote. Whatever a live student does in the
@@ -92,12 +93,39 @@ pub async fn play(
     script: &Script,
     pace: Pace,
 ) -> Result<(), ScriptError> {
-    let stand_in = StandIn::new(session, pace);
+    let mut host = Host::Offline(StandIn::new(session, pace));
+    play_with(session, events, script, pace, &mut host).await
+}
+
+enum Host<'a> {
+    Live(&'a Session, &'a mut Tutor),
+    Offline(StandIn<'a>),
+}
+
+impl Host<'_> {
+    async fn answer(&mut self, event: StudentEvent) -> Result<(), Problem> {
+        match self {
+            Self::Live(session, tutor) => {
+                tutor.answer(session, event).await;
+                Ok(())
+            }
+            Self::Offline(stand_in) => stand_in.answer(&event).await,
+        }
+    }
+}
+
+async fn play_with(
+    session: &Session,
+    events: &mut StudentEvents,
+    script: &Script,
+    pace: Pace,
+    host: &mut Host<'_>,
+) -> Result<(), ScriptError> {
     let mut names: BTreeMap<&str, BlockId> = BTreeMap::new();
     for (index, step) in script.steps.iter().enumerate() {
         let number = index + 1;
         if index > 0 {
-            rest(events, &stand_in, pace.step_delay()).await?;
+            rest(events, host, pace.step_delay()).await?;
         }
         match step {
             Step::Command { tool, args, name } => {
@@ -130,9 +158,8 @@ pub async fn play(
                         step: number,
                         source,
                     })?;
-                let is_own =
-                    |event: &StudentEvent| matches!(event, StudentEvent::UserMessage { .. });
-                take_own(events, &stand_in, is_own).await?;
+                let is_own = |event: &StudentEvent| matches!(event, StudentEvent::UserMessage { text: sent } if sent == text.trim());
+                take_own(events, host, is_own).await?;
             }
             Step::Answer { quiz, answer } => {
                 let id = match quiz {
@@ -155,10 +182,10 @@ pub async fn play(
                     source,
                 })?;
                 let is_own = |event: &StudentEvent| matches!(event, StudentEvent::QuizAnswered { quiz, .. } if *quiz == id);
-                take_own(events, &stand_in, is_own).await?;
+                take_own(events, host, is_own).await?;
             }
             Step::Wait(Wait::Continue) => {
-                if !until_continue(events, &stand_in).await? {
+                if !until_continue(events, host).await? {
                     return Ok(());
                 }
             }
@@ -187,11 +214,10 @@ fn block_in(receipt: &str) -> Option<BlockId> {
         .find_map(|word| serde_json::from_value(Value::String(word.to_owned())).ok())
 }
 
-/// Rests between two steps. A live event that arrives meanwhile goes to the
-/// stand-in.
+/// Rests between two steps while serving live events.
 async fn rest(
     events: &mut StudentEvents,
-    stand_in: &StandIn<'_>,
+    host: &mut Host<'_>,
     delay: Duration,
 ) -> Result<(), Problem> {
     if delay.is_zero() {
@@ -203,7 +229,7 @@ async fn rest(
         tokio::select! {
             () = &mut wake => return Ok(()),
             event = events.recv() => match event {
-                Some(event) => stand_in.answer(&event).await?,
+                Some(event) => host.answer(event).await?,
                 None => return Ok(()),
             },
         }
@@ -211,33 +237,30 @@ async fn rest(
 }
 
 /// Takes events off the stream up to the one a scripted step caused. A live
-/// event that arrived before it goes to the stand-in.
+/// event that arrived before it goes to the active tutor.
 async fn take_own(
     events: &mut StudentEvents,
-    stand_in: &StandIn<'_>,
+    host: &mut Host<'_>,
     is_own: impl Fn(&StudentEvent) -> bool,
 ) -> Result<(), Problem> {
     while let Some(event) = events.recv().await {
         if is_own(&event) {
             break;
         }
-        stand_in.answer(&event).await?;
+        host.answer(event).await?;
     }
     Ok(())
 }
 
 /// Holds the script until a live student presses Continue. Everything else
-/// the student does meanwhile goes to the stand-in. Says `false` when the
+/// the student does meanwhile goes to the active tutor. Says `false` when the
 /// event stream ended first.
-async fn until_continue(
-    events: &mut StudentEvents,
-    stand_in: &StandIn<'_>,
-) -> Result<bool, Problem> {
+async fn until_continue(events: &mut StudentEvents, host: &mut Host<'_>) -> Result<bool, Problem> {
     while let Some(event) = events.recv().await {
         if matches!(event, StudentEvent::ContinuePressed { .. }) {
             return Ok(true);
         }
-        stand_in.answer(&event).await?;
+        host.answer(event).await?;
     }
     Ok(false)
 }
@@ -294,7 +317,7 @@ mod tests {
             { "tool": "new_page", "args": { "section_title": "Taking a Straw Poll" } },
             { "tool": "exposition", "args": { "markdown": "The chair states the question." } },
             { "assistant": "Read this section, then try the quiz." },
-            { "student": "Why five columns?" },
+            { "student": " Why five columns? " },
             { "notice": "**Milestone 2 unlocked**" },
             { "suggestions": ["Take the quiz", "Explain this page"] },
         ]));
@@ -534,7 +557,7 @@ mod tests {
             chat_lines(&session),
             [
                 "assistant: Read this section.",
-                "notice: **Sent to the tutor:** The student pressed \"Continue to 3.3\" on page 1.",
+                "notice: You’ve reached the end of this lesson. You can keep asking questions.",
             ],
         );
     }

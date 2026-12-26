@@ -36,6 +36,9 @@ allow = [
     "0BSD",
 ]
 confidence-threshold = 0.8
+exceptions = [
+    { name = "webpki-root-certs", allow = ["CDLA-Permissive-2.0"] },
+]
 
 [bans]
 # Warn on duplicate versions of the same crate so unification regressions are
@@ -47,8 +50,8 @@ wildcards = "warn"
 allow-wildcard-paths = true
 
 [sources]
-# crates.io is the only source: every dependency comes from the registry.
+# Runvil Core is pinned by revision in the workspace.
 unknown-registry = "deny"
 unknown-git = "deny"
 allow-registry = ["https://github.com/rust-lang/crates.io-index"]
-allow-git = []
+allow-git = ["https://github.com/cppalliance/runvil-core"]

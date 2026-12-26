@@ -6,6 +6,49 @@ use tokio_tungstenite::tungstenite;
 
 use crate::common::{Served, connect_from};
 
+#[tokio::test]
+#[ignore = "uses the configured Gemini account for a synthetic lesson"]
+async fn live_hydrogen_chat() {
+    use teachpad_demo::{Pace, Script, run};
+
+    let mut served = Served::start();
+    let mut client = served.connect().await;
+    let script = Script::parse(
+        r#"[
+        {"tool":"new_page"},
+        {"tool":"exposition","args":{"markdown":"Our example combines two pairs of apples."}},
+        {"tool":"continue_button","args":{"label":"Next"}},
+        {"wait":"continue"},
+        {"tool":"new_page"}
+    ]"#,
+    )
+    .expect("lesson");
+    let student = async {
+        while client.next_of("page").await["page"]["continue_label"] != "Next" {}
+        client.send(&json!({"type":"say","text":"How many apples in the example? Reply with just the digit."})).await;
+        loop {
+            let chat = client.next_of("chat").await;
+            if chat["state"] == "awaiting_input" && chat["entries"][1].is_object() {
+                assert_eq!(chat["entries"][1]["kind"], "assistant", "{chat}");
+                assert!(
+                    chat["entries"][1]["text"]
+                        .as_str()
+                        .is_some_and(|text| text.contains('4')),
+                    "{chat}"
+                );
+                break;
+            }
+        }
+        client.send(&json!({"type":"continue","page":1})).await;
+        while client.next_of("page").await["page"]["number"] != 2 {}
+    };
+    tokio::select! {
+        end = run(&served.session, &mut served.events, &script, Pace::Instant) => panic!("player ended early: {end:?}"),
+        () = student => {}
+    }
+    served.stop().await;
+}
+
 fn quiz() -> serde_json::Value {
     json!({ "question": "What should the chair do first?", "options": [
         { "text": "Restate the question", "correct": true },

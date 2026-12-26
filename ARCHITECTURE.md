@@ -2,7 +2,7 @@
 
 ## Bird's eye view
 
-TeachPad shows a textbook page beside a tutor chat. A host (a model, or the sample script in this build) fills the page through page commands and writes into the chat. The student reads, answers quizzes and types messages. Everything the student does goes back to the host as one stream of events.
+TeachPad shows a textbook page beside a tutor chat. The script fills the page and controls progression. The Rust tutor answers live questions and grades free-text submissions. They consume one stream of student events.
 
 ```mermaid
 flowchart LR
@@ -25,11 +25,12 @@ The session is the one place that holds state. A host changes it through a handl
   - `src/event.rs` holds the events a host hears about the student.
   - `src/wording.rs` writes everything a model reads: receipts, refusals, and the line that reports each student event.
   - `fixtures/student-frames.json` holds one example of each frame the UI sends. The Rust tests and the UI tests both read it.
-- `crates/teachpad-demo/` - a sample script player and a stand-in tutor. It uses the session crate exactly as a real host would, down to reading a new block's id out of its receipt.
+- `crates/teachpad-demo/` - the lesson host shared by the desktop and browser applications.
   - `src/script.rs` reads a script, a JSON list of steps, and checks each step's shape and names up front.
-  - `src/player.rs` holds `play`, which plays a script to its end, and `run`, which plays it and then answers the live student until its caller drops it. Neither spawns a task.
-  - `src/stand_in.rs` is the stand-in: the typing dots and one fixed reply to a message, and a chat line with the text a tutor would be sent for everything else.
-  - `src/wording.rs` holds the stand-in's lines, and `src/pace.rs` the two speeds a script plays at.
+  - `src/player.rs` routes live events to a single tutor throughout `run`, including waits for Continue. Scripted actions stay local. Offline `play` uses deterministic replies from `src/stand_in.rs` and returns at the end of the script.
+  - `src/tutor.rs` resolves Gemini 4 Hydrogen through `runvil-keys` and `runvil-client` on demand. It owns the timeout, chat busy state and pending grading retries.
+  - `src/tutor/turn.rs` uses `runvil-types` for messages and tool exchanges. Each turn starts with the latest page and chat from the student view. Gemini can read pages already shown and grade only the submitted quiz. The session validates the result. TeachPad runs the loop itself with low thinking and at most four model calls per turn.
+  - `src/wording.rs` holds tutor instructions and messages. `src/pace.rs` sets the two playback speeds.
 - `samples/` - the sample scripts. `contact-sheet.json` draws the two design files state for state, and `contact-sheet.frames.json` holds the frames the app sends for it. A Rust test keeps that file current, and the UI tests read it.
 - `crates/teachpad-server/` - the Axum router: the UI files, the socket and a command route. Its build script runs `ui/build.mjs`, and the bundle is embedded into the binary.
   - `src/serve.rs` holds `bind`, which opens the loopback listener, and `serve`, one future that its caller runs. It stops on the caller's signal and ends when every socket has closed.
