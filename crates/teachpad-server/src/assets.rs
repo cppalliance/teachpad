@@ -16,8 +16,7 @@ use crate::app::AppState;
 use crate::error::Refusal;
 
 /// The UI files under `$OUT_DIR/ui-dist/`, written by this crate's build
-/// script. A debug build reads them from that folder at request time, and
-/// a release build holds them inside the binary.
+/// script. Both debug and release builds embed the same three files.
 #[derive(rust_embed::Embed)]
 #[folder = "$OUT_DIR/ui-dist/"]
 struct Embedded;
@@ -83,11 +82,12 @@ async fn styles(State(state): State<AppState>) -> Response {
 async fn serve(source: &UiSource, file: UiFile) -> Response {
     let bytes = match source {
         UiSource::Embedded => Embedded::get(file.name()).map(|found| found.data.into_owned()),
-        UiSource::Folder(folder) => match tokio::fs::read(folder.join(file.name())).await {
+        UiSource::Folder(folder) => match read_file(folder, file).await {
             Ok(bytes) => Some(bytes),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
             Err(error) => {
-                tracing::warn!(file = file.name(), %error, "a ui file could not be read");
-                None
+                tracing::error!(file = file.name(), %error, "a UI file could not be read");
+                return Refusal::Internal.into_response();
             }
         },
     };
@@ -95,6 +95,16 @@ async fn serve(source: &UiSource, file: UiFile) -> Response {
         Some(bytes) => ([(header::CONTENT_TYPE, file.content_type())], bytes).into_response(),
         None => Refusal::FileMissing(file.name()).into_response(),
     }
+}
+
+/// The development folder contains three direct children. Never follow a
+/// link to an unrelated file outside the bundle.
+async fn read_file(folder: &Path, file: UiFile) -> std::io::Result<Vec<u8>> {
+    let path = folder.join(file.name());
+    if !tokio::fs::symlink_metadata(&path).await?.is_file() {
+        return Err(std::io::ErrorKind::NotFound.into());
+    }
+    tokio::fs::read(path).await
 }
 
 #[cfg(test)]
@@ -155,10 +165,42 @@ mod tests {
             "/app.js.map",
             "/../Cargo.toml",
             "/src/main.ts",
+            "/%2e%2e/Cargo.toml",
+            "/app.js%2f..%2fCargo.toml",
         ] {
-            let response = get_from(router(), uri).await;
-            assert_eq!(response.status(), StatusCode::NOT_FOUND, "for {uri}");
+            let disk = UiSource::Folder(Arc::from(Path::new(".")));
+            for app in [router(), router_with(disk)] {
+                let response = get_from(app, uri).await;
+                assert_eq!(response.status(), StatusCode::NOT_FOUND, "for {uri}");
+            }
         }
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn a_link_cannot_publish_an_external_file() {
+        let folder = tempfile::TempDir::new().expect("a temp folder");
+        let private = tempfile::NamedTempFile::new().expect("a private file");
+        std::os::unix::fs::symlink(private.path(), folder.path().join("app.js")).expect("link");
+        let app = router_with(UiSource::Folder(Arc::from(folder.path())));
+        assert_eq!(
+            get_from(app, "/app.js").await.status(),
+            StatusCode::NOT_FOUND
+        );
+    }
+
+    #[tokio::test]
+    async fn an_io_failure_keeps_the_path_and_os_error_out_of_the_response() {
+        // An embedded NUL fails on every OS, even for privileged test users.
+        let app = router_with(UiSource::Folder(Arc::from(Path::new("private\0folder"))));
+        let response = get_from(app, "/").await;
+        assert_eq!(response.status(), StatusCode::INTERNAL_SERVER_ERROR);
+        assert_eq!(
+            body_json(response).await,
+            serde_json::json!({
+                "error": {"code": "internal", "message": "server error"}
+            })
+        );
     }
 
     #[tokio::test]

@@ -1,188 +1,36 @@
-// The frames on the socket, both ways. The Rust side defines them in
-// crates/teachpad-session (frames.rs and the page view beside the lesson
-// model), and shared fixtures pin both sides: a field renamed there fails a
-// test here.
-import * as z from "zod";
+// Runtime validation and wire shapes come from the Rust frame types.
+import type * as z from "zod";
+import { serverFrame, type studentFrame } from "./wire.generated";
 
-// The content policy refuses eval, which Zod's compiled fast path needs.
-z.config({ jitless: true });
-
-const blockId = z
-  .string()
-  .regex(/^b[1-9]\d*$/)
-  .brand<"BlockId">();
-const pageNumber = z.int().positive().brand<"PageNumber">();
-const count = z.int().nonnegative();
-
-const exposition = z.strictObject({
-  id: blockId,
-  kind: z.literal("exposition"),
-  markdown: z.string(),
-});
-
-const callout = z.strictObject({
-  id: blockId,
-  kind: z.literal("callout"),
-  variant: z.enum([
-    "tip",
-    "key_idea",
-    "remember",
-    "tailored_for_you",
-    "hint",
-    "milestone",
-    "section_complete",
-  ]),
-  title: z.string().optional(),
-  number: z.int().positive().optional(),
-  markdown: z.string(),
-});
-
-const choiceQuiz = z.strictObject({
-  id: blockId,
-  kind: z.literal("choice_quiz"),
-  question: z.string(),
-  multiple: z.boolean(),
-  status: z.enum(["open", "solved"]),
-  attempts: count,
-  missing: z.boolean(),
-  options: z.array(
-    z.strictObject({
-      text: z.string(),
-      state: z.enum(["open", "disabled", "right"]),
-      checked: z.boolean(),
-    }),
-  ),
-  feedback: z.array(z.string()),
-});
-
-const responseQuiz = z.strictObject({
-  id: blockId,
-  kind: z.literal("response_quiz"),
-  variant: z.enum(["short_answer", "short_essay", "try_it"]),
-  question: z.string(),
-  words: z.int().positive().optional(),
-  code: z.string().optional(),
-  language: z.string().optional(),
-  status: z.enum(["open", "submitted", "right", "wrong"]),
-  attempts: count,
-  answer: z.string().optional(),
-  feedback: z.string().optional(),
-});
-
-const barChart = z.strictObject({
-  id: blockId,
-  kind: z.literal("bar_chart"),
-  figure: z.string(),
-  caption: z.string(),
-  bars: z.array(
-    z.strictObject({
-      label: z.string(),
-      value: z.number().nonnegative(),
-      tone: z.enum(["accent", "neutral", "negative"]),
-    }),
-  ),
-});
-
-const treeDiagram = z.strictObject({
-  id: blockId,
-  kind: z.literal("tree_diagram"),
-  figure: z.string(),
-  caption: z.string(),
-  rows: z.array(z.array(z.string())),
-  edges: z.array(z.strictObject({ from: z.string(), to: z.string() })),
-});
-
-const timeline = z.strictObject({
-  id: blockId,
-  kind: z.literal("timeline"),
-  stops: z.array(z.strictObject({ label: z.string(), note: z.string() })),
-});
-
-const progress = z.strictObject({
-  id: blockId,
-  kind: z.literal("progress"),
-  done: count,
-  total: z.int().positive(),
-  label: z.string(),
-});
-
-const success = z.strictObject({
-  id: blockId,
-  kind: z.literal("success"),
-  text: z.string(),
-});
-
-const block = z.discriminatedUnion("kind", [
-  exposition,
-  callout,
-  choiceQuiz,
-  responseQuiz,
-  barChart,
-  treeDiagram,
-  timeline,
-  progress,
-  success,
-]);
-
-const page = z.strictObject({
-  number: pageNumber,
-  chapter_number: z.int().nonnegative().optional(),
-  chapter_title: z.string().optional(),
-  section_number: z.string().optional(),
-  section_title: z.string().optional(),
-  chapter_opener: z.boolean(),
-  blocks: z.array(block),
-  footnotes: z.array(z.string()),
-  continue_label: z.string().optional(),
-  continue_pressed: z.boolean(),
-});
-
-const pageFrame = z.strictObject({
-  type: z.literal("page"),
-  page_count: count,
-  page,
-});
-
-const chatEntry = z.strictObject({
-  kind: z.enum(["assistant", "user", "notice"]),
-  text: z.string(),
-  at: count,
-});
-
-const chatFrame = z.strictObject({
-  type: z.literal("chat"),
-  state: z.enum(["working", "awaiting_input"]),
-  suggestions: z.array(z.string()),
-  entries: z.array(chatEntry),
-});
-
-const serverFrame = z.discriminatedUnion("type", [pageFrame, chatFrame]);
-
-export type BlockId = z.infer<typeof blockId>;
-export type PageNumber = z.infer<typeof pageNumber>;
-export type Block = z.infer<typeof block>;
-export type ExpositionBlock = z.infer<typeof exposition>;
-export type CalloutBlock = z.infer<typeof callout>;
-export type ChoiceQuizBlock = z.infer<typeof choiceQuiz>;
-export type ResponseQuizBlock = z.infer<typeof responseQuiz>;
-export type BarChartBlock = z.infer<typeof barChart>;
-export type TreeDiagramBlock = z.infer<typeof treeDiagram>;
-export type TimelineBlock = z.infer<typeof timeline>;
-export type ProgressBlock = z.infer<typeof progress>;
-export type SuccessBlock = z.infer<typeof success>;
-export type Page = z.infer<typeof page>;
-export type PageFrame = z.infer<typeof pageFrame>;
-export type ChatEntry = z.infer<typeof chatEntry>;
-export type ChatFrame = z.infer<typeof chatFrame>;
 export type ServerFrame = z.infer<typeof serverFrame>;
+export type PageFrame = Extract<ServerFrame, { type: "page" }>;
+export type ChatFrame = Extract<ServerFrame, { type: "chat" }>;
+export type ChatEntry = ChatFrame["entries"][number];
+export type Page = PageFrame["page"];
+export type PageNumber = Page["number"];
+export type Block = Page["blocks"][number];
+export type BlockId = Block["id"];
+export type ExpositionBlock = Extract<Block, { kind: "exposition" }>;
+export type CalloutBlock = Extract<Block, { kind: "callout" }>;
+export type ChoiceQuizBlock = Extract<Block, { kind: "choice_quiz" }>;
+export type ResponseQuizBlock = Extract<Block, { kind: "response_quiz" }>;
+export type BarChartBlock = Extract<Block, { kind: "bar_chart" }>;
+export type TreeDiagramBlock = Extract<Block, { kind: "tree_diagram" }>;
+export type TimelineBlock = Extract<Block, { kind: "timeline" }>;
+export type ProgressBlock = Extract<Block, { kind: "progress" }>;
+export type SuccessBlock = Extract<Block, { kind: "success" }>;
 
-/** Something the student did, as the frame the server takes. */
+// Rust accepts either field during parsing and rejects ambiguous answers
+// in Session::submit. Make the wrong shape unrepresentable at send sites.
+type Incoming = z.infer<typeof studentFrame>;
+type Answer = Extract<Incoming, { type: "answer" }>;
 export type StudentFrame =
-  | { type: "say"; text: string }
-  | { type: "answer"; quiz: BlockId; picks: number[] }
-  | { type: "answer"; quiz: BlockId; text: string }
-  | { type: "continue"; page: PageNumber }
-  | { type: "regenerate" };
+  | Exclude<Incoming, Answer>
+  | (Answer &
+      (
+        | { picks: NonNullable<Answer["picks"]>; text?: never }
+        | { text: NonNullable<Answer["text"]>; picks?: never }
+      ));
 
 /** Sends one student frame to the server. */
 export type SendFrame = (frame: StudentFrame) => void;

@@ -1,8 +1,8 @@
 //! The frames on the wire, both ways.
 //!
-//! Frames are JSON objects tagged by `type`, in `snake_case`. The UI mirrors
-//! them in `ui/src/protocol.ts`, and shared fixtures pin both sides, so a
-//! field renamed here fails a test there.
+//! Frames are JSON objects tagged by `type`, in `snake_case`. The wire
+//! schema test derives the UI validators from these types. Shared fixtures
+//! also check the serialized examples against the built UI.
 
 use serde::{Deserialize, Serialize};
 
@@ -27,10 +27,12 @@ use crate::lesson::{BlockId, Page, PageNumber};
 /// assert_eq!(wire["entries"][0]["kind"], "assistant");
 /// # Ok::<(), serde_json::Error>(())
 /// ```
+#[cfg_attr(test, derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(transparent)]
 pub struct Frame(Kind);
 
+#[cfg_attr(test, derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 enum Kind {
@@ -68,11 +70,13 @@ impl Frame {
 /// # let _ = frame;
 /// # Ok::<(), serde_json::Error>(())
 /// ```
+#[cfg_attr(test, derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(transparent)]
 pub struct StudentFrame(pub(crate) StudentKind);
 
 /// What a student frame asks for.
+#[cfg_attr(test, derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
 pub(crate) enum StudentKind {

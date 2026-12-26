@@ -172,12 +172,40 @@ async fn a_frame_the_server_cannot_use_is_skipped_and_the_connection_stays_up() 
 }
 
 #[tokio::test]
+async fn reconnect_restores_the_transcript_without_repeating_an_action() {
+    let mut served = Served::start();
+    let mut first = served.connect().await;
+    first.next_of("chat").await;
+    first.send(&json!({"type":"say", "text":"First"})).await;
+    let chat = first.next_of("chat").await;
+    drop(first);
+    let mut second = served.connect().await;
+    assert_eq!(second.next_of("chat").await, chat);
+    second.send(&json!({"type":"say", "text":"Second"})).await;
+    for text in ["First", "Second"] {
+        assert_eq!(
+            served.next_event().await,
+            StudentEvent::UserMessage {
+                text: text.to_owned()
+            }
+        );
+    }
+    served.stop().await;
+}
+
+#[tokio::test]
 async fn an_upgrade_from_a_foreign_origin_is_refused() {
     let served = Served::start();
 
     connect_from(&served.socket_url(), &served.origin())
         .await
         .expect("a page of this server upgrades");
+    let other = Served::start();
+    let foreign = connect_from(&served.socket_url(), &other.origin())
+        .await
+        .expect_err("a different loopback server is a different origin");
+    assert!(matches!(foreign, tungstenite::Error::Http(reply) if reply.status() == 403));
+    other.stop().await;
     let refused = connect_from(&served.socket_url(), "https://evil.example")
         .await
         .expect_err("a foreign page is refused");

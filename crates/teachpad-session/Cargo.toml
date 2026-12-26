@@ -17,6 +17,7 @@ thiserror.workspace = true
 tokio = { workspace = true, features = ["sync"] }
 
 [dev-dependencies]
+schemars.workspace = true
 tokio = { workspace = true, features = ["macros", "rt"] }
 
 [lints]

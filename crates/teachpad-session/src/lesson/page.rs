@@ -10,6 +10,7 @@ use super::refusal::Flaw;
 /// One page of a lesson.
 ///
 /// A page travels to the UI in the shape it is stored in.
+#[cfg_attr(test, derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub(crate) struct Page {
     number: PageNumber,

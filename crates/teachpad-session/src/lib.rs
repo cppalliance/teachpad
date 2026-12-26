@@ -39,6 +39,8 @@ mod event;
 mod frames;
 mod lesson;
 mod session;
+#[cfg(test)]
+mod wire;
 mod wording;
 
 pub use crate::changes::{Changes, Version};

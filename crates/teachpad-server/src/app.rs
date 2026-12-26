@@ -1,12 +1,16 @@
-//! The router: the routes of each feature, joined, with the two layers
-//! that cover them.
+//! HTTP work has a deadline. Upgraded sockets live until the peer or server stops.
+
+use std::time::Duration;
 
 use axum::Router;
-use axum::middleware;
+use axum::extract::Request;
+use axum::middleware::{self, Next};
+use axum::response::{IntoResponse, Response};
 use teachpad_session::Session;
 use tokio::sync::{mpsc, watch};
 
 use crate::assets::UiSource;
+use crate::error::Refusal;
 use crate::{assets, commands, cross_site, csp, socket};
 
 /// What every route can reach.
@@ -27,13 +31,31 @@ pub(crate) struct AppState {
 /// Builds the router. The guard covers the socket and the command route,
 /// and the content policy covers every response.
 pub(crate) fn router(state: AppState) -> Router {
-    let guarded = socket::routes()
-        .merge(commands::routes())
+    let guarded = commands::routes()
+        .layer(middleware::from_fn(deadline))
+        .merge(socket::routes())
         .layer(middleware::from_fn(cross_site::guard));
     assets::routes()
+        .layer(middleware::from_fn(deadline))
         .merge(guarded)
         .layer(middleware::from_fn(csp::stamp))
         .with_state(state)
+}
+
+const HTTP_LIMIT: Duration = Duration::from_secs(30);
+
+async fn deadline(request: Request, next: Next) -> Response {
+    let command = request.method() == axum::http::Method::POST;
+    match tokio::time::timeout(HTTP_LIMIT, next.run(request)).await {
+        Ok(response) => response,
+        // The only await in a command is reading the body. Applying it and
+        // returning the receipt happen in the same poll.
+        Err(_) if command => Refusal::Timeout.into_response(),
+        Err(_) => {
+            tracing::error!("UI read timed out");
+            Refusal::Internal.into_response()
+        }
+    }
 }
 
 /// Helpers for the router tests of this crate.

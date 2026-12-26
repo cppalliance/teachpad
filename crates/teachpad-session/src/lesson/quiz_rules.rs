@@ -23,6 +23,7 @@ use super::quiz::{ChoiceAttempt, ChoiceQuiz, ResponseAttempt, ResponseQuiz, Verd
 use super::refusal::Fault;
 
 /// How the page draws one option of a choice quiz.
+#[cfg_attr(test, derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub(crate) enum OptionState {
@@ -35,6 +36,7 @@ pub(crate) enum OptionState {
 }
 
 /// Whether a choice quiz still takes attempts.
+#[cfg_attr(test, derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub(crate) enum ChoiceStatus {
@@ -163,6 +165,7 @@ pub(crate) fn judge_picks(quiz: &ChoiceQuiz, picks: &[usize]) -> Result<ChoiceAt
 }
 
 /// Where a free-text quiz stands.
+#[cfg_attr(test, derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub(crate) enum ResponseStatus {

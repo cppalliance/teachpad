@@ -115,8 +115,9 @@ impl TryFrom<command::PopQuiz> for ChoiceQuiz {
 }
 
 /// The part of a choice quiz the UI receives.
+#[cfg_attr(test, derive(schemars::JsonSchema))]
 #[derive(Serialize)]
-struct ChoiceView<'a> {
+pub(super) struct ChoiceView<'a> {
     question: &'a str,
     multiple: bool,
     status: ChoiceStatus,
@@ -128,6 +129,7 @@ struct ChoiceView<'a> {
     feedback: Vec<&'a str>,
 }
 
+#[cfg_attr(test, derive(schemars::JsonSchema))]
 #[derive(Serialize)]
 struct OptionView<'a> {
     text: &'a str,
@@ -174,6 +176,7 @@ impl Serialize for ChoiceQuiz {
 /// };
 /// assert!(matches!(answer, QuizAnswer::Text { kind: ResponseKind::TryIt, .. }));
 /// ```
+#[cfg_attr(test, derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ResponseKind {
@@ -297,11 +300,13 @@ impl TryFrom<command::TryIt> for ResponseQuiz {
 }
 
 /// The part of a free-text quiz the UI receives.
+#[cfg_attr(test, derive(schemars::JsonSchema))]
 #[derive(Serialize)]
-struct ResponseView<'a> {
+pub(super) struct ResponseView<'a> {
     variant: ResponseKind,
     question: &'a str,
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, schemars(range(min = 1)))]
     words: Option<u32>,
     #[serde(skip_serializing_if = "Option::is_none")]
     code: Option<&'a str>,

@@ -24,13 +24,17 @@ function start(): void {
   const page = new PageView(pagePane, send, (chapter, section) => {
     chat.setPlace(chapter, section);
   });
-  const socket = new Socket(socketUrl(), (frame) => {
-    if (frame.type === "page") {
-      page.show(frame);
-    } else {
-      chat.show(frame);
-    }
-  });
+  const socket = new Socket(
+    socketUrl(),
+    (frame) => {
+      if (frame.type === "page") {
+        page.show(frame);
+      } else {
+        chat.show(frame);
+      }
+    },
+    (retry) => chat.offline(retry),
+  );
   socket.connect();
 }
 

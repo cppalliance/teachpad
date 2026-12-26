@@ -7,10 +7,8 @@
 //! cross-site`. It refuses a request whose `Host` is not loopback, which is
 //! the one thing a rebound page cannot forge. It asks every request with a
 //! body to declare `application/json`, which forces a preflight that no
-//! foreign page passes. Older browsers leave `Sec-Fetch-Site` off a socket
-//! upgrade, so the upgrade also checks its `Origin` with
-//! [`origin_allowed`]. The UI files stay outside the guard: they hold
-//! nothing private.
+//! foreign page passes. Check Origin on both routes, including socket
+//! upgrades from browsers that omit Sec-Fetch-Site.
 
 use axum::extract::Request;
 use axum::http::{HeaderMap, Method, header};
@@ -24,9 +22,10 @@ use crate::error::Refusal;
 pub(crate) async fn guard(request: Request, next: Next) -> Response {
     let is_cross_site = request
         .headers()
-        .get("sec-fetch-site")
-        .is_some_and(|site| site.as_bytes().eq_ignore_ascii_case(b"cross-site"));
-    if is_cross_site || !host_is_loopback(&request) {
+        .get_all("sec-fetch-site")
+        .iter()
+        .any(|site| site.as_bytes().eq_ignore_ascii_case(b"cross-site"));
+    if is_cross_site || !same_origin(&request) {
         return Refusal::CrossSite.into_response();
     }
     let has_body = [Method::POST, Method::PUT, Method::PATCH].contains(request.method());
@@ -36,43 +35,47 @@ pub(crate) async fn guard(request: Request, next: Next) -> Response {
     next.run(request).await
 }
 
-/// Says whether the request names a loopback host.
-///
-/// The authority in the request line wins over the `Host` header. A
-/// request that names no host at all passes: a browser always sends one,
-/// so that request comes from a native client.
-fn host_is_loopback(request: &Request) -> bool {
-    let authority = match request.uri().authority() {
-        Some(authority) => authority.as_str(),
-        None => match request.headers().get(header::HOST) {
-            Some(host) => match host.to_str() {
-                Ok(host) => host,
-                Err(_) => return false,
-            },
-            None => return true,
+/// Browser requests must come from the same loopback server, including
+/// its port. Native clients such as curl can omit Origin.
+fn same_origin(request: &Request) -> bool {
+    let headers = request.headers();
+    let mut origins = headers.get_all(header::ORIGIN).iter();
+    let origin = origins.next();
+    let mut hosts = headers.get_all(header::HOST).iter();
+    let host = hosts.next();
+    if origins.next().is_some() || hosts.next().is_some() {
+        return false;
+    }
+    let authority = match (request.uri().authority(), host) {
+        (Some(uri), Some(host))
+            if !host
+                .as_bytes()
+                .eq_ignore_ascii_case(uri.as_str().as_bytes()) =>
+        {
+            return false;
+        }
+        (Some(uri), _) => uri.as_str(),
+        (None, Some(host)) => match host.to_str() {
+            Ok(host) => host,
+            Err(_) => return false,
         },
+        (None, None) => return origin.is_none(),
     };
-    is_loopback_origin(&format!("http://{authority}"))
+    let expected = format!("http://{authority}");
+    is_loopback_origin(&expected)
+        && origin.is_none_or(|value| value.as_bytes().eq_ignore_ascii_case(expected.as_bytes()))
 }
 
 /// Says whether the request declares a JSON body. A parameter such as
 /// `charset` is fine.
 fn declares_json(headers: &HeaderMap) -> bool {
-    headers
-        .get(header::CONTENT_TYPE)
-        .and_then(|value| value.to_str().ok())
-        .map(|value| value.split(';').next().unwrap_or_default().trim())
-        .is_some_and(|essence| essence.eq_ignore_ascii_case("application/json"))
-}
-
-/// Says whether the `Origin` of a socket upgrade is acceptable: a loopback
-/// origin, which covers the desktop window and a browser tab on this
-/// server's address, or no origin at all, which is a native client.
-pub(crate) fn origin_allowed(headers: &HeaderMap) -> bool {
-    let Some(origin) = headers.get(header::ORIGIN) else {
-        return true;
-    };
-    origin.to_str().is_ok_and(is_loopback_origin)
+    let mut types = headers.get_all(header::CONTENT_TYPE).iter();
+    let first = types.next();
+    types.next().is_none()
+        && first
+            .and_then(|value| value.to_str().ok())
+            .map(|value| value.split(';').next().unwrap_or_default().trim())
+            .is_some_and(|essence| essence.eq_ignore_ascii_case("application/json"))
 }
 
 /// Says whether `origin` is an http or https address on a loopback host.
@@ -81,7 +84,13 @@ fn is_loopback_origin(origin: &str) -> bool {
     let Ok(url) = url::Url::parse(origin) else {
         return false;
     };
-    if !matches!(url.scheme(), "http" | "https") {
+    if !matches!(url.scheme(), "http" | "https")
+        || !url.username().is_empty()
+        || url.password().is_some()
+        || url.path() != "/"
+        || url.query().is_some()
+        || url.fragment().is_some()
+    {
         return false;
     }
     match url.host() {
@@ -131,8 +140,22 @@ mod tests {
     }
 
     #[test]
-    fn an_upgrade_with_no_origin_is_a_native_client_and_passes() {
-        assert!(origin_allowed(&HeaderMap::new()));
+    fn browser_origin_must_match_the_actual_host_and_port() {
+        for (origin, allowed) in [
+            ("http://localhost:7910", true),
+            ("http://localhost:7911", false),
+            ("http://127.0.0.1:7910", false),
+            ("https://foreign.example", false),
+            ("null", false),
+        ] {
+            let request = Request::builder()
+                .uri("/commands")
+                .header("host", "localhost:7910")
+                .header("origin", origin)
+                .body(Body::empty())
+                .expect("valid request");
+            assert_eq!(same_origin(&request), allowed, "{origin}");
+        }
     }
 
     /// Posts a command with the given extra header and returns the status

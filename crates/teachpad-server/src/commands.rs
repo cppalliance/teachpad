@@ -75,6 +75,27 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn a_stalled_body_times_out_without_applying_a_command() {
+        tokio::time::pause();
+        let session = session();
+        let body = Body::from_stream(futures_util::stream::pending::<
+            Result<String, std::io::Error>,
+        >());
+        let request = Request::post("/commands")
+            .header("content-type", "application/json")
+            .body(body)
+            .expect("valid request");
+        let response = router_over(session.clone())
+            .oneshot(request)
+            .await
+            .expect("router");
+        assert_eq!(response.status(), StatusCode::REQUEST_TIMEOUT);
+        assert_eq!(body_json(response).await["error"]["code"], "timeout");
+        let (_, receipt) = post(&session, &json!({"tool": "new_page"})).await;
+        assert_eq!(receipt["receipt"], "Started page 1.");
+    }
+
+    #[tokio::test]
     async fn a_command_that_applies_answers_with_its_receipt() {
         let session = session();
 

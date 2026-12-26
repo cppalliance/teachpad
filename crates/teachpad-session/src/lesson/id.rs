@@ -20,8 +20,9 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer, de};
 /// assert_eq!(id.to_string(), "b7");
 /// # Ok::<(), serde_json::Error>(())
 /// ```
+#[cfg_attr(test, derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub struct BlockId(NonZeroU32);
+pub struct BlockId(#[cfg_attr(test, schemars(with = "String"))] NonZeroU32);
 
 impl BlockId {
     /// The id of the first block of a lesson.
@@ -78,8 +79,8 @@ impl<'de> Deserialize<'de> for BlockId {
 /// assert!(serde_json::from_str::<PageNumber>("0").is_err());
 /// # Ok::<(), serde_json::Error>(())
 /// ```
+#[cfg_attr(test, derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
-#[serde(transparent)]
 pub struct PageNumber(NonZeroU32);
 
 impl PageNumber {

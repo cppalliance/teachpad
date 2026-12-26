@@ -18,6 +18,7 @@ use serde::Serialize;
 /// session.assistant_message("Read this section, then try the quiz.");
 /// session.set_state(ChatState::AwaitingInput);
 /// ```
+#[cfg_attr(test, derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ChatState {
@@ -29,6 +30,7 @@ pub enum ChatState {
 }
 
 /// Who an entry of the chat comes from.
+#[cfg_attr(test, derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub(crate) enum Speaker {
@@ -41,6 +43,7 @@ pub(crate) enum Speaker {
 }
 
 /// One entry of the chat.
+#[cfg_attr(test, derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub(crate) struct Entry {
     kind: Speaker,
@@ -52,6 +55,7 @@ pub(crate) struct Entry {
 
 /// The chat of one session. It travels to the UI in the shape it is stored
 /// in.
+#[cfg_attr(test, derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize)]
 pub(crate) struct Chat {
     state: ChatState,

@@ -45,6 +45,12 @@ pub(crate) enum Refusal {
     /// A request with a body did not declare it as JSON.
     #[error("the request body is not application/json")]
     NotJson,
+    /// The command body did not arrive in time.
+    #[error("request timed out before the command was applied")]
+    Timeout,
+    /// A server failure whose details belong only in the log.
+    #[error("server error")]
+    Internal,
     /// The body is not a tool call.
     #[error("the body is not a tool call: {0}")]
     NotACall(String),
@@ -61,6 +67,8 @@ impl Refusal {
         match self {
             Self::CrossSite => StatusCode::FORBIDDEN,
             Self::NotJson => StatusCode::UNSUPPORTED_MEDIA_TYPE,
+            Self::Timeout => StatusCode::REQUEST_TIMEOUT,
+            Self::Internal => StatusCode::INTERNAL_SERVER_ERROR,
             Self::NotACall(_) => StatusCode::BAD_REQUEST,
             Self::FileMissing(_) => StatusCode::NOT_FOUND,
             Self::Command(error) => match error.kind() {
@@ -75,6 +83,8 @@ impl Refusal {
         match self {
             Self::CrossSite => "cross_site",
             Self::NotJson => "not_json",
+            Self::Timeout => "timeout",
+            Self::Internal => "internal",
             Self::NotACall(_) => "not_a_call",
             Self::FileMissing(_) => "file_missing",
             Self::Command(error) => match error.kind() {

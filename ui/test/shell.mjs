@@ -11,6 +11,7 @@ describe("the app shell", () => {
   afterEach(() => {
     app?.close();
     mock.timers.reset();
+    mock.restoreAll();
   });
 
   it("builds both panes, then opens one socket on the server it came from", async () => {
@@ -82,8 +83,38 @@ describe("the app shell", () => {
     assert.match(app.warnings[4], /dropped: type: /);
   });
 
+  it("stops flapping and offers a manual retry without sending or losing the draft", async () => {
+    app = await boot();
+    const frames = await sampleFrames();
+    mock.timers.enable({ apis: ["setTimeout"] });
+    mock.method(Math, "random", () => 0);
+    const draft = app.document.querySelector("#draft");
+    draft.value = "Unsent";
+    app.socket.drop();
+    mock.timers.tick(124);
+    assert.equal(app.sockets.length, 1);
+    mock.timers.tick(1);
+    assert.equal(app.sockets.length, 2);
+    for (let attempt = 0; attempt < 40; attempt += 1) {
+      app.socket.deliverText("invalid");
+      app.socket.drop();
+      mock.timers.tick(5000);
+      if (app.document.querySelector('[role="status"] button')) break;
+    }
+    const count = app.sockets.length;
+    mock.timers.tick(60000);
+    assert.equal(app.sockets.length, count);
+    app.document.querySelector('[role="status"] button').click();
+    assert.equal(app.sockets.length, count + 1);
+    app.deliver(frames.at(-1));
+    assert.equal(app.document.querySelector('[role="status"]'), null);
+    assert.equal(draft.value, "Unsent");
+    assert.deepEqual(app.socket.sent, []);
+  });
+
   it("opens the socket again after a wait that doubles, and resets once a frame arrives", async () => {
     app = await boot();
+    mock.method(Math, "random", () => 0.9999);
     mock.timers.enable({ apis: ["setTimeout"] });
     const frames = await sampleFrames();
 

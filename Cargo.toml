@@ -34,10 +34,8 @@ tokio = "1"
 # default-features off: the app serves three files, one socket and one JSON
 # route, so the form, query and matched-path extractors stay out.
 axum = { version = "0.8", default-features = false, features = ["http1", "json", "tokio", "ws"] }
-# Serves the UI: reads $OUT_DIR/ui-dist from disk in debug builds and embeds
-# it into the binary in release builds. interpolate-folder-path resolves the
-# $OUT_DIR prefix in the `folder` attribute.
-rust-embed = { version = "8", features = ["interpolate-folder-path"] }
+# The same bundle in tests and releases. Use --ui for live disk reads.
+rust-embed = { version = "8", features = ["interpolate-folder-path", "debug-embed"] }
 url = "2"
 # default-features off drops the `#[instrument]` proc macro, which no crate
 # here uses.
@@ -53,11 +51,13 @@ tauri = "~2.11"
 tauri-build = "2.6.3"
 tauri-plugin-opener = "2.5.5"
 
+futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
+
 # Test-only.
+schemars = "0.8.22"
 tower = { version = "0.5", features = ["util"] }
 # 0.29 so the resolver unifies with the copy axum's `ws` feature pulls in.
 tokio-tungstenite = "0.29"
-futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
 tempfile = "3"
 
 [workspace.lints.rust]

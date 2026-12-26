@@ -72,6 +72,8 @@ export const wording = {
   },
   chat: {
     panel: "Tutor chat",
+    reconnecting: "Reconnecting…",
+    reconnect: "Reconnect to TeachPad",
     tutor: "Tutor",
     you: "You",
     avatar: "R",

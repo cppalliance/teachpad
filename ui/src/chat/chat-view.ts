@@ -99,6 +99,7 @@ export class ChatView {
   #lastAt: number | null = null;
   #newestReply: { message: HTMLElement; text: string } | null = null;
   #typing: HTMLElement | null = null;
+  #connection: HTMLElement | null = null;
 
   constructor(root: HTMLElement, edges: ChatEdges) {
     this.#edges = edges;
@@ -162,8 +163,37 @@ export class ChatView {
     });
   }
 
+  /** Keep the draft while disconnected. A reconnect never sends a message. */
+  offline(retry: (() => void) | null): void {
+    this.#composer.setDisabled(true);
+    this.#chips.show([]);
+    this.#actions.inert = true;
+    if (this.#connection === null) {
+      this.#connection = el("div", "chips");
+      this.#connection.setAttribute("role", "status");
+      this.#composer.form.before(this.#connection);
+    }
+    if (retry === null) {
+      this.#connection.textContent = wording.chat.reconnecting;
+      return;
+    }
+    const reconnect = button("chip", wording.chat.reconnect);
+    reconnect.addEventListener(
+      "click",
+      (event) => {
+        event.stopPropagation();
+        retry();
+      },
+      { once: true },
+    );
+    this.#connection.replaceChildren(reconnect);
+  }
+
   /** Takes the chat as the server holds it now. */
   show(frame: ChatFrame): void {
+    this.#connection?.remove();
+    this.#connection = null;
+    this.#actions.inert = false;
     const entries = frame.entries.map((entry) => JSON.stringify(entry));
     const isSameChat = this.#drawn.every(
       (data, index) => entries[index] === data,

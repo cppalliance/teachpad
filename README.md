@@ -59,6 +59,8 @@ A running app also takes one page command at a time, for trying a command by han
 curl -X POST http://127.0.0.1:<port>/commands -H "content-type: application/json" -d "{\"tool\": \"success\", \"args\": {\"text\": \"Nice work.\"}}"
 ```
 
+The command and socket routes accept browser requests from the page's own loopback origin, including its port. Native clients can omit `Origin`. A command that returns HTTP 408 timed out before it ran and can be retried. If the connection drops without a reply, check the current page before repeating the command. A disconnected UI retries automatically for up to a minute of accumulated waits, then offers **Reconnect to TeachPad**.
+
 ## Check it
 
 From the repository root:
@@ -71,6 +73,16 @@ cargo doc --workspace --no-deps --all-features
 ```
 
 Set `RUSTDOCFLAGS` to `-D warnings` for the docs build. A plain `cargo test` covers the three crates that need only Rust.
+
+After changing the Rust wire types, regenerate the browser schemas from the repository root and review the diff in `ui/src/wire.generated.ts`. The normal workspace tests fail if that file is stale. In PowerShell, run
+
+```powershell
+$env:TEACHPAD_UPDATE_FIXTURES = '1'
+try { cargo test -p teachpad-session wire_schema }
+finally { Remove-Item Env:TEACHPAD_UPDATE_FIXTURES }
+```
+
+In a POSIX shell, run `TEACHPAD_UPDATE_FIXTURES=1 cargo test -p teachpad-session wire_schema`.
 
 From `ui/`:
 

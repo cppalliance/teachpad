@@ -23,6 +23,7 @@ const MIN_STOPS: usize = 2;
 const MAX_STOPS: usize = 8;
 
 /// One block of a page.
+#[cfg_attr(test, derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub(crate) struct Block {
     id: BlockId,
@@ -51,12 +52,15 @@ impl Block {
 ///
 /// A quiz serializes as the part of it the UI receives, so its answer key
 /// stays behind.
+#[cfg_attr(test, derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub(crate) enum Body {
     Exposition(Exposition),
     Callout(Callout),
+    #[cfg_attr(test, schemars(with = "super::quiz::ChoiceView<'static>"))]
     ChoiceQuiz(ChoiceQuiz),
+    #[cfg_attr(test, schemars(with = "super::quiz::ResponseView<'static>"))]
     ResponseQuiz(ResponseQuiz),
     BarChart(BarChart),
     TreeDiagram(TreeDiagram),
@@ -66,6 +70,7 @@ pub(crate) enum Body {
 }
 
 /// Running text, in markdown.
+#[cfg_attr(test, derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub(crate) struct Exposition {
     markdown: String,
@@ -83,6 +88,7 @@ impl TryFrom<command::Exposition> for Exposition {
 
 /// Which of the callout commands made a callout. The UI maps each variant
 /// to its color, its icon and its title.
+#[cfg_attr(test, derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub(crate) enum CalloutVariant {
@@ -96,6 +102,7 @@ pub(crate) enum CalloutVariant {
 }
 
 /// A titled box of markdown: information, a personal note or progress.
+#[cfg_attr(test, derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub(crate) struct Callout {
     variant: CalloutVariant,
@@ -104,6 +111,7 @@ pub(crate) struct Callout {
     title: Option<String>,
     /// The number of a milestone.
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, schemars(range(min = 1)))]
     number: Option<u32>,
     markdown: String,
 }
@@ -182,6 +190,7 @@ impl TryFrom<command::SectionComplete> for Callout {
 }
 
 /// The color of one bar of a bar chart.
+#[cfg_attr(test, derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub(crate) enum Tone {
@@ -195,6 +204,7 @@ pub(crate) enum Tone {
 }
 
 /// A bar chart, drawn as a numbered figure.
+#[cfg_attr(test, derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub(crate) struct BarChart {
     /// The number of the figure, such as `3.1`.
@@ -204,9 +214,11 @@ pub(crate) struct BarChart {
 }
 
 /// One bar of a bar chart.
+#[cfg_attr(test, derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub(crate) struct Bar {
     label: String,
+    #[cfg_attr(test, schemars(range(min = 0)))]
     value: f64,
     tone: Tone,
 }
@@ -240,6 +252,7 @@ impl BarChart {
 }
 
 /// A tree diagram, drawn as a numbered figure.
+#[cfg_attr(test, derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub(crate) struct TreeDiagram {
     /// The number of the figure, such as `3.2`.
@@ -250,6 +263,7 @@ pub(crate) struct TreeDiagram {
 }
 
 /// One line of a tree diagram, from a label to a label in a lower row.
+#[cfg_attr(test, derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub(crate) struct Edge {
     from: String,
@@ -316,12 +330,14 @@ fn unknown(label: &str) -> Flaw {
 }
 
 /// A row of stops joined by a line.
+#[cfg_attr(test, derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub(crate) struct Timeline {
     stops: Vec<Stop>,
 }
 
 /// One stop of a timeline. A bare stop has an empty note.
+#[cfg_attr(test, derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub(crate) struct Stop {
     label: String,
@@ -348,9 +364,11 @@ impl TryFrom<command::Timeline> for Timeline {
 }
 
 /// A progress bar with a line under it.
+#[cfg_attr(test, derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub(crate) struct Progress {
     done: u32,
+    #[cfg_attr(test, schemars(range(min = 1)))]
     total: u32,
     label: String,
 }
@@ -377,6 +395,7 @@ impl TryFrom<command::Progress> for Progress {
 }
 
 /// A one-line strip that praises a success.
+#[cfg_attr(test, derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub(crate) struct Success {
     text: String,
