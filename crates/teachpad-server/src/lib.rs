@@ -27,6 +27,7 @@ mod csp;
 mod error;
 mod serve;
 mod socket;
+mod speech;
 
 pub use crate::error::BindError;
 pub use crate::serve::{Options, bind, serve};

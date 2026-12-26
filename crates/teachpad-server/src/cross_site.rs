@@ -1,13 +1,13 @@
 //! Cross-site request blocking for the loopback server.
 //!
 //! Any page the user visits can send requests to `127.0.0.1`, so without
-//! these checks the socket and the command route are open to request
-//! forgery and DNS rebinding. The [`guard`] middleware wraps both routes.
+//! these checks the socket and both POST routes are open to request
+//! forgery and DNS rebinding. The [`guard`] middleware wraps all three.
 //! It refuses a request that the browser marks `Sec-Fetch-Site:
 //! cross-site`. It refuses a request whose `Host` is not loopback, which is
 //! the one thing a rebound page cannot forge. It asks every request with a
-//! body to declare `application/json`, which forces a preflight that no
-//! foreign page passes. Check Origin on both routes, including socket
+//! body to declare JSON or WAV as appropriate, forcing a preflight that no
+//! foreign page passes. Check Origin on all three routes, including socket
 //! upgrades from browsers that omit Sec-Fetch-Site.
 
 use axum::extract::Request;
@@ -17,8 +17,7 @@ use axum::response::{IntoResponse, Response};
 
 use crate::error::Refusal;
 
-/// Refuses cross-site requests, rebound hosts and bodies that are not
-/// declared as JSON.
+/// Refuses cross-site requests, rebound hosts and unexpected media types.
 pub(crate) async fn guard(request: Request, next: Next) -> Response {
     let is_cross_site = request
         .headers()
@@ -29,7 +28,11 @@ pub(crate) async fn guard(request: Request, next: Next) -> Response {
         return Refusal::CrossSite.into_response();
     }
     let has_body = [Method::POST, Method::PUT, Method::PATCH].contains(request.method());
-    if has_body && !declares_json(request.headers()) {
+    if has_body && request.uri().path() == crate::speech::PATH {
+        if !declares(request.headers(), "audio/wav") {
+            return Refusal::NotWav.into_response();
+        }
+    } else if has_body && !declares(request.headers(), "application/json") {
         return Refusal::NotJson.into_response();
     }
     next.run(request).await
@@ -66,16 +69,16 @@ fn same_origin(request: &Request) -> bool {
         && origin.is_none_or(|value| value.as_bytes().eq_ignore_ascii_case(expected.as_bytes()))
 }
 
-/// Says whether the request declares a JSON body. A parameter such as
+/// Says whether the request declares the expected type. A parameter such as
 /// `charset` is fine.
-fn declares_json(headers: &HeaderMap) -> bool {
+fn declares(headers: &HeaderMap, expected: &str) -> bool {
     let mut types = headers.get_all(header::CONTENT_TYPE).iter();
     let first = types.next();
     types.next().is_none()
         && first
             .and_then(|value| value.to_str().ok())
             .map(|value| value.split(';').next().unwrap_or_default().trim())
-            .is_some_and(|essence| essence.eq_ignore_ascii_case("application/json"))
+            .is_some_and(|essence| essence.eq_ignore_ascii_case(expected))
 }
 
 /// Says whether `origin` is an http or https address on a loopback host.

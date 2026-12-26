@@ -45,6 +45,12 @@ pub(crate) enum Refusal {
     /// A request with a body did not declare it as JSON.
     #[error("the request body is not application/json")]
     NotJson,
+    #[error("expected audio/wav")]
+    NotWav,
+    #[error("expected a nonempty 16 kHz mono PCM16 WAV recording")]
+    InvalidAudio,
+    #[error("local speech recognition is unavailable")]
+    SpeechUnavailable,
     /// The command body did not arrive in time.
     #[error("request timed out before the command was applied")]
     Timeout,
@@ -66,7 +72,9 @@ impl Refusal {
     fn status(&self) -> StatusCode {
         match self {
             Self::CrossSite => StatusCode::FORBIDDEN,
-            Self::NotJson => StatusCode::UNSUPPORTED_MEDIA_TYPE,
+            Self::NotJson | Self::NotWav => StatusCode::UNSUPPORTED_MEDIA_TYPE,
+            Self::InvalidAudio => StatusCode::UNPROCESSABLE_ENTITY,
+            Self::SpeechUnavailable => StatusCode::SERVICE_UNAVAILABLE,
             Self::Timeout => StatusCode::REQUEST_TIMEOUT,
             Self::Internal => StatusCode::INTERNAL_SERVER_ERROR,
             Self::NotACall(_) => StatusCode::BAD_REQUEST,
@@ -83,6 +91,9 @@ impl Refusal {
         match self {
             Self::CrossSite => "cross_site",
             Self::NotJson => "not_json",
+            Self::NotWav => "not_wav",
+            Self::InvalidAudio => "invalid_audio",
+            Self::SpeechUnavailable => "speech_unavailable",
             Self::Timeout => "timeout",
             Self::Internal => "internal",
             Self::NotACall(_) => "not_a_call",

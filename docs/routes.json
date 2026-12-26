@@ -3,7 +3,7 @@
   "baseUrl": "http://127.0.0.1:{port}",
   "discovery": "Use the address printed by the target desktop or browser process. Each process owns one in-memory session shared by all clients.",
   "guard": {
-    "paths": ["/commands", "/ws"],
+    "paths": ["/commands", "/ws", "/speech"],
     "origin": "Use the exact HTTP loopback origin including port. Native clients can omit Origin. Cross-site requests are refused.",
     "credentials": "No API key is required by these routes. Keep provider credentials in the host."
   },
@@ -51,6 +51,15 @@
       "retry": "Commands can duplicate changes. An HTTP 408 with code timeout means nothing applied. On a lost response or client timeout, inspect the current state through /ws before retrying."
     },
     {
+      "method": "POST",
+      "path": "/speech",
+      "purpose": "Transcribe one recording locally with Runvil Speech. The transcript is private to the caller until sent as a say frame.",
+      "contentType": "audio/wav",
+      "request": { "encoding": "WAV PCM16", "channels": 1, "sampleRateHz": 16000, "maxBytes": 4194304 },
+      "success": { "status": 200, "bodyExample": { "text": "What does neutral mean?" } },
+      "retry": "No lesson or chat state changes. Retry the recording if needed. First use can download local models."
+    },
+    {
       "method": "GET",
       "path": "/ws",
       "upgrade": "websocket",
@@ -93,6 +102,9 @@
       { "status": 408, "code": "timeout", "action": "Retry the unapplied command." },
       { "status": 409, "code": "refused", "action": "Inspect the session and fix the precondition named in the message." },
       { "status": 415, "code": "not_json", "action": "Set Content-Type to application/json." },
+      { "status": 415, "code": "not_wav", "action": "Set Content-Type to audio/wav." },
+      { "status": 422, "code": "invalid_audio", "action": "Check the audio format, size and upload time." },
+      { "status": 503, "code": "speech_unavailable", "action": "Check the local speech assets and retry." },
       { "status": 422, "code": "invalid_arguments", "action": "Fix the arguments named in the message." },
       { "status": 500, "code": "internal", "action": "Check the server logs." }
     ],

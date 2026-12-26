@@ -20,6 +20,8 @@ repository = "https://github.com/cppalliance/teachpad"
 publish = false
 
 [workspace.dependencies]
+runvil-speech = { version = "0.3.0", git = "https://github.com/cppalliance/runvil-core", rev = "d0089f031c760062baf8d6f59d4bec5e35c759fc" }
+hound = "3.5"
 teachpad-session = { path = "crates/teachpad-session", version = "0.1.0" }
 teachpad-demo = { path = "crates/teachpad-demo", version = "0.1.0" }
 teachpad-server = { path = "crates/teachpad-server", version = "0.1.0" }

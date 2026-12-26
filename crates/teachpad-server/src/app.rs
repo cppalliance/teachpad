@@ -16,6 +16,7 @@ use crate::{assets, commands, cross_site, csp, socket};
 /// What every route can reach.
 #[derive(Debug, Clone)]
 pub(crate) struct AppState {
+    pub(crate) speech: crate::speech::Service,
     /// The session the sockets read and the command route writes.
     pub(crate) session: Session,
     /// Where the three UI files come from.
@@ -28,12 +29,13 @@ pub(crate) struct AppState {
     pub(crate) open: mpsc::Sender<()>,
 }
 
-/// Builds the router. The guard covers the socket and the command route,
+/// Builds the router. The guard covers the socket and both POST routes,
 /// and the content policy covers every response.
 pub(crate) fn router(state: AppState) -> Router {
     let guarded = commands::routes()
         .layer(middleware::from_fn(deadline))
         .merge(socket::routes())
+        .merge(crate::speech::routes())
         .layer(middleware::from_fn(cross_site::guard));
     assets::routes()
         .layer(middleware::from_fn(deadline))
@@ -94,6 +96,7 @@ pub(crate) mod testing {
         let (_stop, stopping) = watch::channel(false);
         let (open, _closed) = mpsc::channel(1);
         super::router(AppState {
+            speech: crate::speech::Service::default(),
             session,
             ui,
             stopping,

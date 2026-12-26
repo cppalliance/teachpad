@@ -163,7 +163,9 @@ where
     let ui = options.ui_folder.map_or(UiSource::Embedded, |folder| {
         UiSource::Folder(Arc::from(folder))
     });
+    let speech = crate::speech::Service::default();
     let app = router(AppState {
+        speech: speech.clone(),
         session,
         ui,
         stopping,
@@ -185,5 +187,6 @@ where
     // The router is gone by now, so the socket tasks hold the only senders
     // left, and the channel closes when the last of them ends.
     let _ = closed.recv().await;
+    speech.shutdown().await;
     served
 }
