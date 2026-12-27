@@ -1,13 +1,32 @@
-[![CI](https://github.com/cppalliance/teachpad/actions/workflows/ci.yml/badge.svg)](https://github.com/cppalliance/teachpad/actions/workflows/ci.yml)
-[![License](https://img.shields.io/badge/license-BSL--1.0-blue.svg)](LICENSE)
-[![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey.svg)](https://github.com/cppalliance/teachpad/releases/latest)
+<div align="center">
 
 # TeachPad
 
-Open TeachPad, choose a card in the **Lesson library** and select **Start lesson**. The lesson opens beside a live tutor. Choose **Home** to return to the library.
+**A living textbook with a tutor beside every lesson.**
 
-The [TeachPad lessons repository](https://github.com/cppalliance/teachpad-lessons) publishes the catalog, lesson packs, artwork and authoring examples. The app ships independently. Both the Tauri desktop window and a browser use the same TypeScript UI served over loopback by Axum.
+[![CI](https://github.com/cppalliance/teachpad/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/cppalliance/teachpad/actions/workflows/ci.yml)
+[![Latest release](https://img.shields.io/github/v/release/cppalliance/teachpad?display_name=tag&label=release)](https://github.com/cppalliance/teachpad/releases/latest)
+[![License](https://img.shields.io/badge/license-BSL--1.0-blue.svg)](LICENSE)
+[![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey.svg)](https://github.com/cppalliance/teachpad/releases/latest)
 
+</div>
+
+TeachPad puts an interactive lesson on the left and a live tutor chat on the right. Pick a lesson from the library, work through its pages, and ask the tutor for help as you go.
+
+<table>
+<tr>
+<td width="33%"><img src="images/ipad-winter-index.png" alt="Snow biome index page introducing the snowshoe hare, American red squirrel and white-tailed deer"></td>
+<td width="33%"><img src="images/ipad-winter-trail.png" alt="Winter lesson investigation page with an interactive snow track activity"></td>
+<td width="33%"><img src="images/ipad-winter-practice.png" alt="Winter lesson track identification practice with feedback"></td>
+</tr>
+<tr>
+<td align="center"><sub>Snow biome index</sub></td>
+<td align="center"><sub>Track investigation</sub></td>
+<td align="center"><sub>Practice with feedback</sub></td>
+</tr>
+</table>
+
+*The original iPad-on-desk concept, showing three real screens from the playable winter lesson.*
 ## Documentation
 
 - [Use TeachPad](docs/using-teachpad.md) in a desktop window or a browser.
