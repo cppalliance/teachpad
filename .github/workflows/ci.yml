@@ -186,8 +186,15 @@ jobs:
       # The Nu HTML Checker, on the two design files and on the app's page
       # as written and as built. The jar comes out of the npm package at a
       # fixed version, is checked against a fixed hash, and runs on the Java
-      # of the runner. The package is fetched as a file, so its install
-      # script, which downloads a Java runtime, never runs.
+      # installed by setup-java. The package is fetched as a file, so its
+      # install script, which downloads a Java runtime, never runs.
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+          java-package: jre
+          cache-jdk: true
+
       - name: Check the HTML
         shell: bash
         env:
