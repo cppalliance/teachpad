@@ -19,7 +19,7 @@ teachpad-demo.workspace = true
 teachpad-server.workspace = true
 teachpad-session.workspace = true
 tauri.workspace = true
-tauri-plugin-opener.workspace = true
+open.workspace = true
 # `sync` for the stop signal and `time` for the bound on the stop. The
 # tasks run on Tauri's async runtime, which is tokio.
 tokio = { workspace = true, features = ["sync", "time"] }

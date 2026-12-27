@@ -10,7 +10,6 @@ use anyhow::Context as _;
 use tauri::async_runtime::JoinHandle;
 use tauri::webview::NewWindowResponse;
 use tauri::{WebviewUrl, WebviewWindowBuilder};
-use tauri_plugin_opener::OpenerExt as _;
 use teachpad_demo::{Pace, Script};
 use teachpad_server::{Options, bind, serve};
 use teachpad_session::Session;
@@ -114,13 +113,6 @@ fn start() -> anyhow::Result<ExitCode> {
     });
 
     let app = tauri::Builder::default()
-        .plugin(
-            // The page has no access to Tauri, so the plugin's own click
-            // script could only swallow a link. Links are handled in Rust.
-            tauri_plugin_opener::Builder::new()
-                .open_js_links_on_click(false)
-                .build(),
-        )
         .setup(move |app| {
             // An error returned from here panics inside Tauri and loses
             // its chain, so it is printed here and the app exits.
@@ -144,8 +136,6 @@ fn start() -> anyhow::Result<ExitCode> {
 
 /// Opens the one window of the app on the server's address.
 fn open_window(app: &mut tauri::App, url: &url::Url) -> tauri::Result<()> {
-    let for_links = app.handle().clone();
-    let for_new_windows = app.handle().clone();
     let link_origin = url.origin();
     let new_window_origin = url.origin();
     let window = WebviewWindowBuilder::new(app, "main", WebviewUrl::External(url.clone()))
@@ -156,7 +146,7 @@ fn open_window(app: &mut tauri::App, url: &url::Url) -> tauri::Result<()> {
             move |target| match classify_navigation(&link_origin, target.as_str()) {
                 Navigation::Allow => true,
                 Navigation::OpenExternally => {
-                    open_outside(&for_links, target.as_str());
+                    open_outside(target.as_str());
                     false
                 }
             },
@@ -166,7 +156,7 @@ fn open_window(app: &mut tauri::App, url: &url::Url) -> tauri::Result<()> {
             if classify_navigation(&new_window_origin, target.as_str())
                 == Navigation::OpenExternally
             {
-                open_outside(&for_new_windows, target.as_str());
+                open_outside(target.as_str());
             }
             NewWindowResponse::Deny
         })
@@ -215,8 +205,8 @@ fn enable_microphone(window: &tauri::WebviewWindow, origin: url::Origin) -> taur
 }
 
 /// Opens an address in the system browser.
-fn open_outside(app: &tauri::AppHandle, target: &str) {
-    if let Err(error) = app.opener().open_url(target, None::<&str>) {
+fn open_outside(target: &str) {
+    if let Err(error) = open::that_detached(target) {
         tracing::warn!(%error, target, "a link could not be opened in the system browser");
     }
 }

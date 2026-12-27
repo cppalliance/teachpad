@@ -1,6 +1,6 @@
 //! A single tool-free request independent of the tutor and its chat history.
 
-use runvil_client::Model;
+use runvil_host::client::Model;
 use runvil_types::{InferenceStopReason, Message};
 use serde::Deserialize;
 

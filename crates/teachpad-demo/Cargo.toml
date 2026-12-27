@@ -9,8 +9,7 @@ repository.workspace = true
 publish.workspace = true
 
 [dependencies]
-runvil-client.workspace = true
-runvil-keys.workspace = true
+runvil-host.workspace = true
 runvil-types.workspace = true
 tracing.workspace = true
 teachpad-session.workspace = true

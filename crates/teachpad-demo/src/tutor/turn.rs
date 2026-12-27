@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use runvil_client::Model;
+use runvil_host::client::Model;
 use runvil_types::{InferenceStopReason, Message, StreamDelta, ToolCall, ToolOffer, ToolReply};
 use serde_json::{Value, json};
 use teachpad_session::{BlockId, ChatState, Frame, Session, StudentEvent, Version};

@@ -8,8 +8,8 @@ pub use review::{ReviewError, format_review};
 use std::collections::BTreeMap;
 use std::time::Duration;
 
-use runvil_client::Model;
-use runvil_keys::KeyStore;
+use runvil_host::client::Model;
+use runvil_host::keys::KeyStore;
 use teachpad_session::{ChatState, QuizAnswer, Session, StudentEvent};
 
 use crate::wording;

@@ -27,10 +27,9 @@ teachpad-server = { path = "crates/teachpad-server", version = "0.1.0" }
 teachpad-desktop = { path = "crates/teachpad-desktop", version = "0.1.0" }
 
 # Keep inference, credentials, speech and message types on one Runvil Core revision.
-runvil-client = { version = "0.3.0", git = "https://github.com/cppalliance/runvil-core", rev = "2220a6eaef36c25af7e81c69597830c44d712033" }
-runvil-keys = { version = "0.3.0", git = "https://github.com/cppalliance/runvil-core", rev = "2220a6eaef36c25af7e81c69597830c44d712033" }
-runvil-speech = { version = "0.3.0", git = "https://github.com/cppalliance/runvil-core", rev = "2220a6eaef36c25af7e81c69597830c44d712033" }
-runvil-types = { version = "0.3.0", git = "https://github.com/cppalliance/runvil-core", rev = "2220a6eaef36c25af7e81c69597830c44d712033" }
+runvil-host = { version = "0.3.0", git = "https://github.com/cppalliance/runvil-core", rev = "9690b680aecec6a53fa9dfd3e87179fa8915b022" }
+runvil-speech = { version = "0.3.0", git = "https://github.com/cppalliance/runvil-core", rev = "9690b680aecec6a53fa9dfd3e87179fa8915b022" }
+runvil-types = { version = "0.3.0", git = "https://github.com/cppalliance/runvil-core", rev = "9690b680aecec6a53fa9dfd3e87179fa8915b022" }
 
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
@@ -62,7 +61,7 @@ tracing-subscriber = { version = "0.3", default-features = false, features = ["f
 # not compile against, so move these together and with Workshop.
 tauri = "~2.11"
 tauri-build = "2.6.3"
-tauri-plugin-opener = "2.5.5"
+open = { version = "5", features = ["shellexecute-on-windows"] }
 
 futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
 
