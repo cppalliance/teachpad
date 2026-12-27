@@ -27,7 +27,7 @@ env:
 jobs:
   fmt:
     if: ${{ !github.event.repository.fork }}
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, Linux, X64, runvil]
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
@@ -73,12 +73,19 @@ jobs:
         run: cargo clippy --workspace --all-targets --all-features -- -D warnings
 
   test:
+    name: test (${{ matrix.os }})
     if: ${{ !github.event.repository.fork }}
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-22.04, windows-latest, macos-latest]
-    runs-on: ${{ matrix.os }}
+        include:
+          - os: ubuntu-22.04
+            runner: ubuntu-22.04
+          - os: windows-latest
+            runner: [self-hosted, Windows, X64, runvil]
+          - os: macos-latest
+            runner: macos-latest
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
@@ -157,7 +164,7 @@ jobs:
   # tests, which load the built bundle into jsdom. Then the HTML checker.
   ui:
     if: ${{ !github.event.repository.fork }}
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, Linux, X64, runvil]
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
@@ -203,7 +210,7 @@ jobs:
 
   supply-chain:
     if: ${{ !github.event.repository.fork }}
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, Linux, X64, runvil]
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
@@ -225,7 +232,7 @@ jobs:
   ci-green:
     if: ${{ always() && !github.event.repository.fork }}
     needs: [fmt, clippy, test, docs, ui, supply-chain]
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, Linux, X64, runvil]
     timeout-minutes: 5
     steps:
       - name: Verify every job succeeded
