@@ -32,7 +32,7 @@ pub(crate) fn classify_navigation(app: &url::Origin, target: &str) -> Navigation
     }
 }
 
-#[cfg(any(target_os = "linux", test))]
+#[cfg(any(target_os = "linux", target_os = "windows", test))]
 pub(crate) fn allow_microphone(origin: &url::Origin, page: &str, audio: bool, video: bool) -> bool {
     audio
         && !video

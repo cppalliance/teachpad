@@ -1,7 +1,8 @@
 //! A single tool-free request independent of the tutor and its chat history.
 
+use runvil_context::SharedItem;
 use runvil_host::client::Model;
-use runvil_types::{InferenceStopReason, Message};
+use runvil_types::InferenceStopReason;
 use serde::Deserialize;
 
 use super::{TURN_LIMIT, model_options, resolve_model};
@@ -58,7 +59,7 @@ pub async fn format_review(notes: &str) -> Result<String, ReviewError> {
 }
 
 pub(super) async fn request(model: &Model, notes: &str) -> Result<String, ReviewError> {
-    let messages = [Message::system(wording::REVIEW), Message::user(notes)];
+    let messages = [SharedItem::system(wording::REVIEW), SharedItem::user(notes)];
     let reply = model
         .infer(&messages)
         .options(model_options())

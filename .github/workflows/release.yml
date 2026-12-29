@@ -58,7 +58,7 @@ env:
 jobs:
   prepare:
     if: ${{ !github.event.repository.fork }}
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, Linux, X64, runvil]
     timeout-minutes: 10
     outputs:
       version: ${{ steps.version.outputs.version }}
@@ -370,7 +370,7 @@ jobs:
   assemble:
     needs: [prepare, build]
     if: ${{ !github.event.repository.fork }}
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, Linux, X64, runvil]
     timeout-minutes: 10
     steps:
       - name: Download the installers
@@ -434,7 +434,7 @@ jobs:
   publish:
     needs: [prepare, assemble]
     if: ${{ github.repository == 'cppalliance/teachpad' && github.event_name == 'push' }}
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, Linux, X64, runvil]
     timeout-minutes: 10
     permissions:
       contents: write

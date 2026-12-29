@@ -165,6 +165,10 @@ fn open_window(app: &mut tauri::App, url: &url::Url) -> tauri::Result<()> {
     if let Err(error) = enable_microphone(&window, url.origin()) {
         tracing::warn!(%error, "could not enable microphone access");
     }
+    #[cfg(target_os = "windows")]
+    if let Err(error) = enable_microphone(&window, url.origin()) {
+        tracing::warn!(%error, "could not enable microphone access");
+    }
     drop(window);
     Ok(())
 }
@@ -201,6 +205,69 @@ fn enable_microphone(window: &tauri::WebviewWindow, origin: url::Origin) -> taur
             }
             true
         });
+    })
+}
+
+// WebView2 otherwise shows its own permission prompt for media capture.
+// The app owns this local origin, so silently allow audio there only.
+#[cfg(target_os = "windows")]
+#[expect(
+    unsafe_code,
+    reason = "WebView2 exposes its permission request event only through COM calls"
+)]
+fn enable_microphone(window: &tauri::WebviewWindow, origin: url::Origin) -> tauri::Result<()> {
+    use webview2_com::{
+        Microsoft::Web::WebView2::Win32::{
+            COREWEBVIEW2_PERMISSION_KIND, COREWEBVIEW2_PERMISSION_KIND_MICROPHONE,
+            COREWEBVIEW2_PERMISSION_STATE_ALLOW,
+        },
+        PermissionRequestedEventHandler,
+    };
+    use windows::{Win32::System::Com::CoTaskMemFree, core::PWSTR};
+
+    window.with_webview(move |webview| {
+        // SAFETY: Tauri invokes this closure on the WebView2 UI thread while
+        // the window is alive, which is the threading and lifetime contract
+        // required by WebView2 COM.
+        let Ok(core) = (unsafe { webview.controller().CoreWebView2() }) else {
+            tracing::warn!("could not access the TeachPad WebView2 instance");
+            return;
+        };
+        let mut token = Default::default();
+        let handler = PermissionRequestedEventHandler::create(Box::new(move |_, args| {
+            let Some(args) = args else { return Ok(()) };
+            let mut kind = COREWEBVIEW2_PERMISSION_KIND::default();
+            // SAFETY: `args` is the live event object supplied by WebView2
+            // for this callback, and `kind` is valid writable storage.
+            unsafe { args.PermissionKind(&raw mut kind)? };
+            if kind != COREWEBVIEW2_PERMISSION_KIND_MICROPHONE {
+                return Ok(());
+            }
+            let mut uri = PWSTR::null();
+            // SAFETY: `args` remains live for the callback; WebView2 writes a
+            // COM-allocated URI string into the valid output slot.
+            unsafe { args.Uri(&raw mut uri)? };
+            if uri.is_null() {
+                return Ok(());
+            }
+            // SAFETY: WebView2 returns a null-terminated COM string here.
+            let address = unsafe { uri.to_string() };
+            // SAFETY: WebView2 documents the Uri result as caller-owned COM
+            // memory, released with CoTaskMemFree.
+            unsafe { CoTaskMemFree(Some(uri.0.cast())) };
+            let Ok(address) = address else { return Ok(()) };
+            if crate::navigation::allow_microphone(&origin, &address, true, false) {
+                // SAFETY: `args` is still live in this callback and the state
+                // enum is one of the WebView2 values for this permission.
+                unsafe { args.SetState(COREWEBVIEW2_PERMISSION_STATE_ALLOW)? };
+            }
+            Ok(())
+        }));
+        // SAFETY: The handler is registered on the WebView2 UI thread and
+        // remains owned by WebView2 for the lifetime of its event token.
+        if let Err(error) = unsafe { core.add_PermissionRequested(&handler, &raw mut token) } {
+            tracing::warn!(%error, "could not register the microphone permission handler");
+        }
     })
 }
 

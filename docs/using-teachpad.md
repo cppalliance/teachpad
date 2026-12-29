@@ -73,14 +73,14 @@ cargo run -p teachpad-server --example serve -- --script preview.teachpad
 
 ## Dictate a question
 
-1. Press the microphone beside the message field. Allow microphone access if prompted. Wait for the red light and **Recording…** before speaking. The label stays visible while TeachPad finishes processing the audio. Only the red light means the microphone is live.
+1. In the desktop app, press the microphone beside the message field. TeachPad grants microphone access to its own window, so WebView2 does not show a separate prompt. Windows privacy settings can still block microphone use. In the browser demo, allow access when the browser asks. Wait for the red light and **Recording…** before speaking. The label stays visible while TeachPad finishes processing the audio. Only the red light means the microphone is live.
 2. Speak at the cursor or replace selected text. The draft shows the words as they arrive. Underlined words may change. The waveform next to the red light shows microphone activity. The editor is read-only until recognition finishes.
 3. Press **Send** while recording to stop and send in one step. TeachPad waits for the last audio samples, transcribes the complete recording with Runvil Speech's accurate model, and sends the text along with any existing draft.
 4. To review first, press **Stop** instead. The final transcript replaces the preview in place. Edit it and press **Send** or Enter when ready. Shift+Enter inserts a new line. The two-minute recording limit also stops for review.
 
 Audio stays on this computer. First use may download the English models to `~/.runvil/speech`. If TeachPad detects no speech or transcription fails, it keeps your draft and sends nothing.
 
-Press the stop icon while waiting for permission or transcription to cancel. If the connection drops during recording, recording stops and the previous draft remains. If access is denied, allow the microphone for TeachPad or the local browser page and try again.
+Press the stop icon while waiting for transcription to cancel. If the connection drops during recording, recording stops and the previous draft remains. If Windows privacy settings or browser permissions deny access, allow the microphone for TeachPad or the local browser page and try again.
 
 ## Read the status light
 

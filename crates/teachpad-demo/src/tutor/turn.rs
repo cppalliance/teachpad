@@ -2,8 +2,9 @@
 
 use std::sync::Arc;
 
+use runvil_context::{Conversation, Record, SharedItem};
 use runvil_host::client::Model;
-use runvil_types::{InferenceStopReason, Message, StreamDelta, ToolCall, ToolOffer, ToolReply};
+use runvil_types::{InferenceStopReason, StreamDelta, ToolCall, ToolOffer, ToolReply};
 use serde_json::{Value, json};
 use teachpad_session::{BlockId, ChatState, Frame, Session, StudentEvent, Version};
 
@@ -35,16 +36,22 @@ pub(super) async fn run(
         }
         _ => None,
     };
-    let mut messages = vec![
-        Message::system(wording::instructions(page)),
-        Message::user(wording::request(&context, &request, page)),
-    ];
+    let mut history = Conversation::default();
+    history
+        .push(Record::exact(SharedItem::system(wording::instructions(page))).map_err(|_| FAILED)?)
+        .map_err(|_| FAILED)?;
+    history
+        .push(Record::user(wording::request(&context, &request, page)))
+        .map_err(|_| FAILED)?;
     let tools = tools(quiz.is_some());
     for _ in 0..MAX_ROUNDS {
         session.set_state(ChatState::Working);
         let progress = session.clone();
+        let sent = history
+            .project()
+            .map_err(|error| provider_failure(&error))?;
         let reply = model
-            .infer(&messages)
+            .infer(&sent)
             .on_event(Arc::new(move |event| {
                 if quiz.is_none()
                     && let Some(StreamDelta::Text(piece)) = event.into_delta()
@@ -76,12 +83,13 @@ pub(super) async fn run(
         {
             return mark(session, id, call);
         }
-        let results = calls.iter().map(|call| read_page(call, pages)).collect();
-        messages.extend(
-            reply
-                .exchange(results)
-                .map_err(|error| provider_failure(&error))?,
-        );
+        let results = calls
+            .into_iter()
+            .map(|call| read_page(call, pages))
+            .collect();
+        history
+            .append_exchange(&reply, results)
+            .map_err(|error| provider_failure(&error))?;
     }
     Err(FAILED)
 }
