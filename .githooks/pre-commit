@@ -1,12 +1,29 @@
 #!/usr/bin/env bash
-# Pre-commit hook: Fast formatting check before creating commits.
-set -e
+# Pre-commit hook: fast formatting and workflow lint checks before committing.
+set -euo pipefail
 
-echo "==> Running cargo fmt --all --check..."
-cargo fmt --all --check
+staged="$(git diff --cached --name-only --diff-filter=ACMR)"
+[ -z "$staged" ] && exit 0
 
-# The UI check needs the packages that `npm ci` installs in ui/.
-if [ -d ui/node_modules ]; then
-    echo "==> Running Prettier on ui/..."
-    npm --prefix ui run --silent format:check
+if printf '%s\n' "$staged" | grep -qE '(\.rs$|rustfmt\.toml$)'; then
+    echo "==> Running cargo fmt --all --check..."
+    cargo fmt --all --check
+fi
+
+if printf '%s\n' "$staged" | grep -qE '^ui/'; then
+    if [ -d ui/node_modules ]; then
+        echo "==> Running Prettier on ui/..."
+        npm --prefix ui run --silent format:check
+    else
+        echo "==> Skipping Prettier (ui/node_modules missing; run 'npm --prefix ui ci')." >&2
+    fi
+fi
+
+if printf '%s\n' "$staged" | grep -qE '^\.github/workflows/.*\.ya?ml$'; then
+    if command -v actionlint >/dev/null 2>&1; then
+        echo "==> Running actionlint..."
+        actionlint
+    else
+        echo "==> Skipping actionlint (not installed)." >&2
+    fi
 fi

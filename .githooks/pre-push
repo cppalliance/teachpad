@@ -1,14 +1,83 @@
 #!/usr/bin/env bash
-# Pre-push hook: Comprehensive validation before pushing to remote.
-set -e
+# Pre-push hook: run path-gated CI checks before pushing.
+set -euo pipefail
 
-echo "==> Running Clippy on workspace..."
-cargo clippy --workspace --all-targets --all-features -- -D warnings
-
-if command -v cargo-deny >/dev/null 2>&1; then
-    echo "==> Running cargo deny check..."
-    # Errors only; CI prints the full warning report.
-    cargo deny --log-level error check
+if git rev-parse --verify upstream/master >/dev/null 2>&1; then
+    changed="$(git diff --name-only upstream/master...HEAD)"
+elif git rev-parse --verify origin/master >/dev/null 2>&1; then
+    changed="$(git diff --name-only origin/master...HEAD)"
+else
+    changed="$(git diff --name-only HEAD~1...HEAD 2>/dev/null || true)"
 fi
 
-echo "==> Pre-push checks passed successfully."
+rust_changed=false
+deps_changed=false
+ui_changed=false
+workflow_changed=false
+
+while IFS= read -r f; do
+    [ -z "$f" ] && continue
+    case "$f" in
+        deny.toml)
+            deps_changed=true
+            ;;
+        Cargo.toml|Cargo.lock|*/Cargo.toml)
+            deps_changed=true
+            rust_changed=true
+            ;;
+        *.rs|rust-toolchain.toml|clippy.toml|.cargo/*)
+            rust_changed=true
+            ;;
+        ui/*)
+            ui_changed=true
+            ;;
+        .github/workflows/*.yml|.github/workflows/*.yaml)
+            workflow_changed=true
+            ;;
+        *.md|plan/*|docs/*|design/*) ;;
+        *) ;;
+    esac
+done <<< "$changed"
+
+if [ "$rust_changed" = "true" ]; then
+    echo "==> Running Clippy on workspace..."
+    cargo clippy --workspace --all-targets --all-features -- -D warnings
+    echo "==> Checking Rust docs..."
+    RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --all-features
+fi
+
+if [ "$deps_changed" = "true" ]; then
+    if ! command -v cargo-deny >/dev/null 2>&1; then
+        echo "error: cargo-deny is required when manifests, Cargo.lock, or deny.toml change" >&2
+        exit 1
+    fi
+    echo "==> Running cargo deny check..."
+    cargo deny --log-level error check
+
+    if ! command -v cargo-audit >/dev/null 2>&1; then
+        echo "error: cargo-audit is required when manifests, Cargo.lock, or deny.toml change" >&2
+        exit 1
+    fi
+    echo "==> Running cargo audit..."
+    cargo audit
+fi
+
+if [ "$ui_changed" = "true" ]; then
+    if [ ! -d ui/node_modules ]; then
+        echo "error: ui/node_modules missing; run 'npm --prefix ui ci' to check ui/ changes" >&2
+        exit 1
+    fi
+    echo "==> Running UI checks..."
+    npm --prefix ui run check
+fi
+
+if [ "$workflow_changed" = "true" ]; then
+    if command -v actionlint >/dev/null 2>&1; then
+        echo "==> Running actionlint..."
+        actionlint
+    else
+        echo "==> Skipping actionlint (not installed)." >&2
+    fi
+fi
+
+echo "==> Pre-push checks passed."
