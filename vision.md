@@ -150,7 +150,7 @@ Runvil is our open-source prompting language. A prompt is one Markdown file with
 ```mermaid
 flowchart TD
   LessonPlan[Lesson plan] -->|"input"| Tutor[Tutor prompt]
-  Tutor -->|"model requests"| Gateway[Gateway]
+  Tutor -->|"model requests"| Models[Model providers]
   Tutor -->|"page commands"| Session[Session]
   Session -->|"student events"| Tutor
   Session -->|"page and chat"| Ui[Textbook UI]
@@ -160,7 +160,7 @@ flowchart TD
 
 *Figure 2. TeachPad as a Runvil Host, the design for the next step.*
 
-One tutor prompt serves every lesson, and the lesson plan is its input. The Gateway is the one process that holds the model vendors' keys, so they stay out of the app and the page.
+One tutor prompt serves every lesson, and the lesson plan is its input. The Runvil Host holds the model vendors' keys, so they stay out of the page.
 
 One more change from the prototype. Its tutors take the name and voice of a famous teacher in each field. In the product the tutor may teach in an expert's manner and from that expert's material, and it always speaks as a tutor. It is a trusted guide to what the expert knows, never a copy of the person.
 
