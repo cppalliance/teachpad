@@ -1,7 +1,9 @@
 //! A script player and interactive Gemini tutor for TeachPad.
 //!
 //! Use [`run`] for a live lesson and [`play`] for offline script playback.
-//! Only live requests use the provider credentials configured through Runvil.
+//! Live requests route through the local `runvil serve` daemon (or
+//! `RUNVIL_GATEWAY_URL`) via [`runvil_host::client::GatewayBroker`], so
+//! TeachPad never holds raw provider API keys.
 //!
 //! # Examples
 //!
@@ -43,6 +45,6 @@ mod wording;
 
 pub use crate::error::ScriptError;
 pub use crate::pace::Pace;
-pub use crate::player::{play, run};
+pub use crate::player::{play, run, run_with_broker};
 pub use crate::script::Script;
-pub use crate::tutor::{ReviewError, format_review};
+pub use crate::tutor::{ReviewError, format_review, format_review_with_broker};

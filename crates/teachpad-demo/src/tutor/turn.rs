@@ -2,9 +2,10 @@
 
 use std::sync::Arc;
 
-use runvil_context::{Conversation, Record, SharedItem};
-use runvil_host::client::Model;
-use runvil_types::{InferenceStopReason, StreamDelta, ToolCall, ToolOffer, ToolReply};
+use runvil_context::{Conversation, InferenceBroker, InferenceRequest, Record, SharedItem};
+use runvil_types::{
+    ErrorCode, InferenceStopReason, StreamDelta, StreamEventSink, ToolCall, ToolOffer, ToolReply,
+};
 use serde_json::{Value, json};
 use teachpad_session::{BlockId, ChatState, Frame, Session, StudentEvent, Version};
 
@@ -13,7 +14,7 @@ use crate::wording::{self, FAILED};
 const MAX_ROUNDS: usize = 4;
 
 pub(super) async fn run(
-    model: &Model,
+    broker: &dyn InferenceBroker,
     session: &Session,
     event: &StudentEvent,
 ) -> Result<(), &'static str> {
@@ -43,24 +44,27 @@ pub(super) async fn run(
     history
         .push(Record::user(wording::request(&context, &request, page)))
         .map_err(|_| FAILED)?;
+    let model = super::model_id().map_err(|error| provider_failure(&error))?;
     let tools = tools(quiz.is_some());
     for _ in 0..MAX_ROUNDS {
         session.set_state(ChatState::Working);
-        let progress = session.clone();
         let sent = history
             .project()
             .map_err(|error| provider_failure(&error))?;
-        let reply = model
-            .infer(&sent)
-            .on_event(Arc::new(move |event| {
-                if quiz.is_none()
-                    && let Some(StreamDelta::Text(piece)) = event.into_delta()
-                {
-                    progress.append_reply(&piece);
-                }
-            }))
-            .options(super::model_options())
-            .tools(&tools)
+        let infer_request =
+            InferenceRequest::new(model.clone(), sent, tools.clone(), super::model_options())
+                .map_err(|error| provider_failure(&error))?;
+        let on_event: Option<StreamEventSink> = (quiz.is_none() && broker.supports_streaming())
+            .then(|| {
+                let progress = session.clone();
+                Arc::new(move |event: runvil_types::StreamEvent| {
+                    if let Some(StreamDelta::Text(piece)) = event.into_delta() {
+                        progress.append_reply(&piece);
+                    }
+                }) as StreamEventSink
+            });
+        let reply = broker
+            .infer(infer_request, on_event)
             .await
             .map_err(|error| provider_failure(&error))?;
         if !matches!(
@@ -96,7 +100,13 @@ pub(super) async fn run(
 
 fn provider_failure(error: &runvil_types::Error) -> &'static str {
     tracing::warn!(code = ?error.code, "Gemini turn failed");
-    FAILED
+    match error.code {
+        ErrorCode::Unavailable | ErrorCode::ModelRequired | ErrorCode::RequirementsUnmet => {
+            wording::SETUP
+        }
+        ErrorCode::Timeout => wording::TIMEOUT,
+        _ => FAILED,
+    }
 }
 
 fn tools(grading: bool) -> Vec<ToolOffer> {

@@ -90,7 +90,7 @@ Scroll up to read earlier messages or return to the bottom to follow the reply.
 
 ## Connect the tutor
 
-The lesson and choice quizzes work offline. Chat and written feedback use **Gemini 4 Hydrogen with low thinking**. TeachPad looks up Gemini credentials through Runvil when you first need the tutor. If you already configured Gemini there, start chatting. Alternatively, set `GEMINI_API_KEY` in the environment that starts TeachPad and relaunch it.
+The lesson and choice quizzes work offline. Chat and written feedback use **Gemini 4 Hydrogen with low thinking**. TeachPad connects to the local `runvil serve` daemon when you first need the tutor, auto-starting it when needed, so TeachPad never holds provider API keys directly. Configure Gemini in Runvil with `runvil login` and start chatting. To point TeachPad at a remote Runvil Gateway instead, set `RUNVIL_GATEWAY_URL` (and `RUNVIL_GATEWAY_TOKEN` if required).
 
 Live requests send the conversation and your question to Gemini. Script lessons also send the latest page and any work submitted for feedback. The tutor can request earlier script pages from this session. Website packs supply lesson context such as objectives and teaching notes. Keep credentials out of lesson files and chat.
 

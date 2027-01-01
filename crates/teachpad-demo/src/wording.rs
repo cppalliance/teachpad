@@ -13,8 +13,18 @@ const INSTRUCTIONS: &str = "You are TeachPad's tutor. Respond to the student's l
 pub(crate) const REGENERATE: &str = "Give a fresh version of your last reply to the student.";
 pub(crate) const END: &str =
     "You’ve reached the end of this lesson. You can keep asking questions.";
-pub(crate) const SETUP: &str = "Gemini is unavailable. Configure Gemini in Runvil or set \
-    GEMINI_API_KEY and restart TeachPad.";
+pub(crate) const SETUP: &str =
+    "Gemini is unavailable in Runvil. Configure Gemini with `runvil login` and try again.";
+pub(crate) const DAEMON_LAUNCH: &str = "Could not start the Runvil daemon. Install `runvil` on \
+    PATH or set RUNVIL_BIN, then try again.";
+pub(crate) const DAEMON_TIMEOUT: &str =
+    "Timed out waiting for the Runvil daemon. Check `runvil service status` and try again.";
+pub(crate) const DAEMON_UNREACHABLE: &str = "Could not reach the Runvil daemon. Start `runvil \
+    serve` or check `runvil service status`, then try again.";
+pub(crate) const GATEWAY_CONFIG: &str = "Invalid Runvil gateway configuration. Check \
+    RUNVIL_GATEWAY_URL and RUNVIL_GATEWAY_TOKEN.";
+pub(crate) const GATEWAY_UNREACHABLE: &str = "Could not reach the Runvil gateway. Ensure `runvil \
+    serve` is running and try again.";
 pub(crate) const FAILED: &str = "The tutor couldn’t finish that reply. Please try again.";
 pub(crate) const TIMEOUT: &str = "The tutor took too long to respond. Please try again.";
 pub(crate) const READ: &str = "Read a previous lesson page by its one-based page number.";

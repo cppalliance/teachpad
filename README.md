@@ -89,7 +89,7 @@ The command and socket routes accept browser requests from the page's own loopba
 
 Open a lesson and ask “Can you give me a hint?” Include the part you are looking at. The tutor cannot see the contents of the lesson frame.
 
-TeachPad uses **Gemini 4 Hydrogen with low thinking**. It reads your configured Runvil Gemini credentials or `GEMINI_API_KEY` on the first live request. Local page rendering and scripted multiple-choice feedback work offline. Live requests send Gemini the conversation and the available lesson context. A pack supplies its title and tutor notes. For a script the tutor sees the current textbook page and can ask for earlier pages in the session.
+TeachPad uses **Gemini 4 Hydrogen with low thinking** routed through the local `runvil serve` daemon (auto-started on demand, or targeted via `RUNVIL_GATEWAY_URL` and `RUNVIL_GATEWAY_TOKEN`). TeachPad never holds raw provider API keys; configure Gemini with `runvil login`. Local page rendering and scripted multiple-choice feedback work offline. Live requests send Gemini the conversation and the available lesson context. A pack supplies its title and tutor notes. For a script the tutor sees the current textbook page and can ask for earlier pages in the session.
 
 If a reply fails, you can send the question again. If grading a scripted answer fails, follow the retry instruction in chat (for example, `retry b1`). The original submission stays in memory and a retry costs no extra quiz attempt. Each retry can make another provider request.
 

@@ -28,7 +28,7 @@ A JSON script uses the textbook renderer. Each command changes the session, whic
 - `crates/teachpad-demo/` - the lesson host shared by the desktop and browser applications.
   - `src/script.rs` reads a script, a JSON list of steps, and checks each step's shape and names up front.
   - `src/player.rs` routes live events to a single tutor throughout `run`, including waits for Continue. Scripted actions stay local. Offline `play` uses deterministic replies from `src/stand_in.rs` and returns at the end of the script.
-  - `src/tutor.rs` resolves Gemini 4 Hydrogen through `runvil_host::keys` and `runvil_host::client` on demand. It owns the timeout, chat busy state and pending grading retries.
+  - `src/tutor.rs` connects to the local `runvil serve` daemon (via `runvil_host::daemon::ensure_running`) or `RUNVIL_GATEWAY_URL` on demand and routes Gemini 4 Hydrogen requests through `runvil_host::client::GatewayBroker`. It owns the timeout, chat busy state and pending grading retries.
   - `src/tutor/turn.rs` uses `runvil-context` for conversation history and tool exchanges, and `runvil-types` for tool definitions, stream events and errors. Each turn starts with the latest page and chat from the student view. Gemini can read pages already shown and grade only the submitted quiz. The session validates the result. TeachPad runs the loop itself with low thinking and at most four model calls per turn.
   - `src/wording.rs` holds tutor instructions and messages. `src/pace.rs` sets the two playback speeds.
 - `crates/teachpad-server/` - the Axum router: the UI files, the socket and a command route. Its build script runs `ui/build.mjs`, and the bundle is embedded into the binary.

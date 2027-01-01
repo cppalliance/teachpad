@@ -3,8 +3,10 @@
 
 use std::borrow::Cow;
 use std::collections::BTreeMap;
+use std::sync::Arc;
 use std::time::Duration;
 
+use runvil_context::InferenceBroker;
 use serde_json::{Value, json};
 use teachpad_session::{BlockId, Session, StudentEvent, StudentEvents};
 
@@ -46,7 +48,54 @@ pub async fn run(
     pace: Pace,
 ) -> Result<(), ScriptError> {
     let mut tutor = Tutor::default();
-    let mut host = Host::Live(session, &mut tutor);
+    run_with_tutor(session, events, script, pace, &mut tutor).await
+}
+
+/// Plays a script into a session and answers the live student through the
+/// supplied [`InferenceBroker`].
+///
+/// Use this to supply a pre-configured [`runvil_host::client::GatewayBroker`]
+/// or test broker instead of discovering the local `runvil serve` daemon on
+/// the first live turn.
+///
+/// # Errors
+///
+/// Returns a [`ScriptError`] that names the step when the session refuses
+/// a step of the script. The steps before it stay applied.
+///
+/// # Examples
+///
+/// ```no_run
+/// # async fn example(
+/// #     broker: std::sync::Arc<dyn runvil_context::InferenceBroker>,
+/// # ) -> Result<(), teachpad_demo::ScriptError> {
+/// use teachpad_demo::{Pace, Script, run_with_broker};
+/// use teachpad_session::Session;
+///
+/// let script = Script::companion("Section title", "Offer a hint after the first attempt.");
+/// let (session, mut events) = Session::new();
+/// run_with_broker(&session, &mut events, &script, Pace::Live, broker).await
+/// # }
+/// ```
+pub async fn run_with_broker(
+    session: &Session,
+    events: &mut StudentEvents,
+    script: &Script,
+    pace: Pace,
+    broker: Arc<dyn InferenceBroker>,
+) -> Result<(), ScriptError> {
+    let mut tutor = Tutor::with_broker(broker);
+    run_with_tutor(session, events, script, pace, &mut tutor).await
+}
+
+async fn run_with_tutor(
+    session: &Session,
+    events: &mut StudentEvents,
+    script: &Script,
+    pace: Pace,
+    tutor: &mut Tutor,
+) -> Result<(), ScriptError> {
+    let mut host = Host::Live(session, tutor);
     play_with(session, events, script, pace, &mut host).await?;
     while let Some(event) = events.recv().await {
         host.answer(event).await?;
