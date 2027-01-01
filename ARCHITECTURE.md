@@ -41,7 +41,7 @@ A JSON script uses the textbook renderer. Each command changes the session, whic
 - `crates/teachpad-desktop/` - the Tauri app.
   - `src/run.rs` opens the listener, starts the server on Tauri’s runtime and opens a window on its loopback address. It starts a root tutor for a direct preview. Closing the window signals shutdown.
   - `src/navigation.rs` is the navigation policy: the window loads only the app's own address, and any other link opens in the system browser. The page has no access to Tauri's API, so links are handled in Rust.
-  - `src/main.rs` only calls `run` and returns its exit code. `app-icon.png` is the source of the files in `icons/`, made with `cargo tauri icon`.
+  - `src/main.rs` only calls `run` and returns its exit code. The app icons live in `icons/` at the repository root.
 - `crates/teachpad-installer/` - the build tool behind the alias `cargo installer`. It builds the installers of one target with the Tauri bundler and copies each one into `target/installer/<target>/` under its release name. The app's crates stay independent of it.
   - `src/platform.rs` holds the four targets, the system each one is built on, the formats it gets, and the one definition of the release file names. `src/args.rs` reads the command line.
   - `src/tauri.rs` builds the command line of the Tauri CLI, the copy that `npm ci` installs under `ui/node_modules`, and tells it the target folder, so the build writes where the tool reads. `src/collect.rs` clears the folders a build writes to, and afterwards finds the one file each bundler left and copies it.
