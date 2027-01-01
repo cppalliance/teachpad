@@ -52,13 +52,9 @@ jobs:
         if: runner.environment == 'github-hosted'
         uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2
 
-      # A mirror that does not answer makes apt-get wait for a long time, so
-      # the step has a limit of its own.
       - name: Install the Tauri system packages
         timeout-minutes: 15
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev libssl-dev librsvg2-dev
+        uses: cppalliance/.github/.github/actions/runvil-install-tauri-apt@7cfbcd61ac16f80e335140f27faa5525e2574530
 
       - uses: actions/setup-node@v7
         with:
@@ -98,9 +94,7 @@ jobs:
       - name: Install the Tauri system packages
         if: runner.os == 'Linux'
         timeout-minutes: 15
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev libssl-dev librsvg2-dev
+        uses: cppalliance/.github/.github/actions/runvil-install-tauri-apt@7cfbcd61ac16f80e335140f27faa5525e2574530
 
       - uses: actions/setup-node@v7
         with:
@@ -146,9 +140,7 @@ jobs:
 
       - name: Install the Tauri system packages
         timeout-minutes: 15
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev libssl-dev librsvg2-dev
+        uses: cppalliance/.github/.github/actions/runvil-install-tauri-apt@7cfbcd61ac16f80e335140f27faa5525e2574530
 
       - uses: actions/setup-node@v7
         with:
@@ -220,7 +212,7 @@ jobs:
 
   supply-chain:
     if: ${{ !github.event.repository.fork }}
-    uses: cppalliance/.github/.github/workflows/runvil-supply-chain.yml@3064effb2bc886b0ba8d4421274ab35d2ebfd573
+    uses: cppalliance/.github/.github/workflows/runvil-supply-chain.yml@7cfbcd61ac16f80e335140f27faa5525e2574530
     with:
       runs-on: '["self-hosted","Linux","X64","runvil"]'
 
