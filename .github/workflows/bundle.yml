@@ -1,0 +1,164 @@
+name: Bundle
+run-name: TeachPad bundles (${{ github.event_name == 'pull_request' && 'pull request' || 'dispatched' }})
+
+# Builds TeachPad's release bundle for the five targets (Windows x64, macOS
+# ARM and Intel, Linux x64 and ARM64) using the Tauri CLI installed in ui/.
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/bundle.yml
+      - Cargo.toml
+      - Cargo.lock
+      - crates/teachpad-desktop/**
+      - crates/teachpad-server/**
+      - crates/teachpad-session/**
+      - crates/teachpad-demo/**
+      - icons/**
+      - ui/package.json
+      - ui/package-lock.json
+      - ui/build.mjs
+      - ui/index.html
+      - ui/src/**
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bundle-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    name: build (${{ matrix.platform }})
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        # `bundles` is passed to `tauri build --bundles`, `bundle` is the
+        # platform's bundle directory, and `files` matches what this job
+        # uploads from there: the NSIS setup on Windows, a tarball of
+        # TeachPad.app on macOS (to preserve POSIX modes, symlinks, and
+        # extended attributes across upload-artifact), or the AppImage on
+        # Linux.
+        include:
+          - platform: windows
+            runner: [self-hosted, Windows, X64, runvil]
+            triple: x86_64-pc-windows-msvc
+            bundles: nsis
+            bundle: nsis
+            files: "*.exe"
+          - platform: macos-arm
+            runner: [self-hosted, macOS, ARM64, runvil]
+            triple: aarch64-apple-darwin
+            bundles: app
+            bundle: macos
+            files: TeachPad.app.tar.gz
+          - platform: macos-intel
+            runner: [self-hosted, macOS, ARM64, runvil]
+            triple: x86_64-apple-darwin
+            bundles: app
+            bundle: macos
+            files: TeachPad.app.tar.gz
+          # Ubuntu 22.04 keeps the AppImage at the glibc 2.35 floor.
+          - platform: linux
+            runner: ubuntu-22.04
+            triple: x86_64-unknown-linux-gnu
+            bundles: appimage
+            bundle: appimage
+            files: "*.AppImage"
+          - platform: linux-arm
+            runner: [self-hosted, Linux, ARM64, runvil]
+            triple: aarch64-unknown-linux-gnu
+            bundles: appimage
+            bundle: appimage
+            files: "*.AppImage"
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Add Homebrew and Cargo to PATH (macOS)
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          for d in "$HOME/.cargo/bin" /opt/homebrew/bin /usr/local/bin; do
+            [ -d "$d" ] && echo "$d" >> "$GITHUB_PATH"
+          done
+
+      - uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87 # stable
+        if: runner.environment == 'github-hosted'
+
+      - name: Add the Rust target
+        shell: bash
+        run: rustup target add ${{ matrix.triple }}
+
+      - name: Cache cargo
+        if: runner.environment == 'github-hosted'
+        uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2
+        with:
+          key: ${{ matrix.triple }}
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: ${{ runner.environment == 'github-hosted' && 'npm' || '' }}
+          cache-dependency-path: ui/package-lock.json
+
+      - name: Install UI dependencies
+        shell: bash
+        run: npm ci --prefix ui
+
+      - name: Install the Linux build packages
+        if: startsWith(matrix.platform, 'linux')
+        timeout-minutes: 20
+        uses: cppalliance/.github/.github/actions/runvil-install-tauri-apt@1368bfde58fe1430801e40442bb6ffbd1ed4678d
+        with:
+          extra-packages: xdg-utils
+
+      - name: Extract AppImage tools without FUSE (Linux)
+        if: startsWith(matrix.platform, 'linux')
+        shell: bash
+        run: echo "APPIMAGE_EXTRACT_AND_RUN=1" >> "$GITHUB_ENV"
+
+      - name: Build the bundle
+        shell: bash
+        run: |
+          set -euo pipefail
+          repo_root="$PWD"
+          export CARGO_TARGET_DIR="$repo_root/target"
+          cd crates/teachpad-desktop
+          node "$repo_root/ui/node_modules/@tauri-apps/cli/tauri.js" build --ci --target "${{ matrix.triple }}" --bundles "${{ matrix.bundles }}"
+
+      - name: Verify the Windows binary exists
+        if: matrix.platform == 'windows'
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s target/${{ matrix.triple }}/release/teachpad.exe
+
+      - name: Clean tree
+        shell: bash
+        run: |
+          if [ -n "$(git status --porcelain)" ]; then
+            echo "the bundle build dirtied the repository:"
+            git status --porcelain
+            exit 1
+          fi
+
+      - name: Archive the macOS app bundle
+        if: startsWith(matrix.platform, 'macos')
+        shell: bash
+        run: |
+          set -euo pipefail
+          bundle_dir="target/${{ matrix.triple }}/release/bundle/macos"
+          tar -C "$bundle_dir" -czf "$bundle_dir/TeachPad.app.tar.gz" "TeachPad.app"
+          test -s "$bundle_dir/TeachPad.app.tar.gz"
+
+      - name: Upload the bundle's files
+        uses: actions/upload-artifact@v7
+        with:
+          name: bundle-${{ matrix.platform }}
+          path: target/${{ matrix.triple }}/release/bundle/${{ matrix.bundle }}/${{ matrix.files }}
+          if-no-files-found: error
+          retention-days: 7

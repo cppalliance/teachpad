@@ -25,49 +25,25 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
-  fmt:
+  # fmt, clippy, and docs run through the shared Runvil Rust Checks workflow on
+  # ubuntu-22.04, the image the Linux installers are built on, so the checks and
+  # the release compile against the same system libraries. test stays a local
+  # 3-OS matrix below to preserve macOS coverage.
+  rust-checks:
     if: ${{ !github.event.repository.fork }}
-    runs-on: [self-hosted, Linux, X64, runvil]
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v7
-
-      - name: Format
-        run: cargo fmt --all --check
-
-  # The jobs that compile the workspace need two things beside Rust. The
-  # server's build script bundles the UI with Node, so each job runs `npm ci`
-  # in ui/ first. The desktop crate links the system WebView, which on Linux
-  # is three development packages. Those jobs run on ubuntu-22.04, the image
-  # the Linux installers are built on, so the checks and the release compile
-  # against the same system libraries.
-  clippy:
-    if: ${{ !github.event.repository.fork }}
-    runs-on: ubuntu-22.04
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v7
-
-      - name: Cache cargo
-        if: runner.environment == 'github-hosted'
-        uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2
-
-      - name: Install the Tauri system packages
-        timeout-minutes: 15
-        uses: cppalliance/.github/.github/actions/runvil-install-tauri-apt@7cfbcd61ac16f80e335140f27faa5525e2574530
-
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          cache: ${{ runner.environment == 'github-hosted' && 'npm' || '' }}
-          cache-dependency-path: ui/package-lock.json
-
-      - name: Install UI dependencies
-        working-directory: ui
-        run: npm ci
-
-      - name: Clippy
-        run: cargo clippy --workspace --all-targets --all-features -- -D warnings
+    uses: cppalliance/.github/.github/workflows/runvil-rust-checks.yml@1368bfde58fe1430801e40442bb6ffbd1ed4678d
+    with:
+      linux-runs-on: '["ubuntu-22.04"]'
+      enable-fmt: true
+      enable-clippy-linux: true
+      enable-clippy-windows: false
+      enable-test-linux: false
+      enable-test-windows: false
+      enable-docs: true
+      install-tauri-apt: true
+      install-ui-deps: true
+      node-version: '24'
+      ui-directory: ui
 
   test:
     name: test (${{ matrix.os }})
@@ -94,7 +70,7 @@ jobs:
       - name: Install the Tauri system packages
         if: runner.os == 'Linux'
         timeout-minutes: 15
-        uses: cppalliance/.github/.github/actions/runvil-install-tauri-apt@7cfbcd61ac16f80e335140f27faa5525e2574530
+        uses: cppalliance/.github/.github/actions/runvil-install-tauri-apt@1368bfde58fe1430801e40442bb6ffbd1ed4678d
 
       - uses: actions/setup-node@v7
         with:
@@ -124,36 +100,6 @@ jobs:
             git status --porcelain
             exit 1
           fi
-
-  docs:
-    if: ${{ !github.event.repository.fork }}
-    runs-on: ubuntu-22.04
-    timeout-minutes: 30
-    env:
-      RUSTDOCFLAGS: -D warnings
-    steps:
-      - uses: actions/checkout@v7
-
-      - name: Cache cargo
-        if: runner.environment == 'github-hosted'
-        uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2
-
-      - name: Install the Tauri system packages
-        timeout-minutes: 15
-        uses: cppalliance/.github/.github/actions/runvil-install-tauri-apt@7cfbcd61ac16f80e335140f27faa5525e2574530
-
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          cache: ${{ runner.environment == 'github-hosted' && 'npm' || '' }}
-          cache-dependency-path: ui/package-lock.json
-
-      - name: Install UI dependencies
-        working-directory: ui
-        run: npm ci
-
-      - name: Docs
-        run: cargo doc --workspace --no-deps --all-features
 
   # The UI's own checks: the type check, oxlint, Stylelint, Prettier and the
   # tests, which load the built bundle into jsdom. Then the HTML checker.
@@ -212,7 +158,7 @@ jobs:
 
   supply-chain:
     if: ${{ !github.event.repository.fork }}
-    uses: cppalliance/.github/.github/workflows/runvil-supply-chain.yml@7cfbcd61ac16f80e335140f27faa5525e2574530
+    uses: cppalliance/.github/.github/workflows/runvil-supply-chain.yml@1368bfde58fe1430801e40442bb6ffbd1ed4678d
     with:
       runs-on: '["self-hosted","Linux","X64","runvil"]'
 
@@ -222,7 +168,7 @@ jobs:
   # or that job bypasses this gate.
   ci-green:
     if: ${{ always() && !github.event.repository.fork }}
-    needs: [fmt, clippy, test, docs, ui, supply-chain]
+    needs: [rust-checks, test, ui, supply-chain]
     runs-on: [self-hosted, Linux, X64, runvil]
     timeout-minutes: 5
     steps:
