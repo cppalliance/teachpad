@@ -77,7 +77,9 @@ mod mock_gateway {
                             NonZeroU32::new(65_536),
                             ThinkingSupport::Switchable,
                         )
-                        .with_provider("gemini");
+                        .with_provider("gemini")
+                        .with_effort_levels(vec!["low".into(), "high".into()])
+                        .with_default_effort("low");
                         let catalog = ModelCatalog::new([model]).expect("catalog");
                         (
                             StatusCode::OK,
